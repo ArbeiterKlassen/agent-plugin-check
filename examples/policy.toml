@@ -1,0 +1,10 @@
+file_bytes = 2000000
+max_files = 8000
+
+# Only exact review findings can be waived. Errors are never suppressible.
+# [[ignore]]
+# target = "local/sample"
+# rule = "JS.TIMER"
+# file = "client.js"
+# reason = "The host owns the lifetime. Verified by the unload suite."
+

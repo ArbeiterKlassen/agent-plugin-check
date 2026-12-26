@@ -1,0 +1,15 @@
+[[probe]]
+name = "echo-roundtrip"
+kind = "mcp"
+command = ["{python}", "-u", "echo/server.py"]
+required = ["echo"]
+timeout = 10
+stable = true
+limits = { reply_bytes = 96, text_chars = 40, duration_ms = 10000 }
+calls = [{tool = "echo", args = {text = "fixture-中文"}, contains = "fixture-中文", repeat = 3}]
+
+[[probe]]
+name = "process-check"
+command = ["{python}", "-c", "import sys; sys.exit(int(sys.version_info < (3,11)))"]
+limits = { output_bytes = 256 }
+

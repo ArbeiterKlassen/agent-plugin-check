@@ -1,0 +1,28 @@
+# Only literal paths. The export helper and setuptools read this same list.
+include README.md CONTRIBUTING.md LICENSE
+include docs/index.html docs/attest.md docs/benchmark.md docs/desktop.md
+include docs/compatibility.md docs/dashboard.md docs/maintenance.md
+include docs/probes.md docs/release.md docs/rules.md docs/soak.md
+include integrations/agent-plugin-check/SKILL.md
+include integrations/dsh-observation.mjs
+include examples/echo/SKILL.md examples/echo/server.py examples/check_host_gate.py
+include examples/policy.toml examples/suite.toml
+include examples/sdk/README.md examples/sdk/check.py
+include examples/soak/fixture.py examples/soak/suite.toml
+include examples/benchmark/fixture.py examples/benchmark/policy.toml examples/benchmark/suite.toml
+include scripts/release_check.py
+include src/apcheck/__init__.py src/apcheck/__main__.py src/apcheck/cli.py
+include src/apcheck/archives.py src/apcheck/artifact.py src/apcheck/checks.py
+include src/apcheck/attest.py src/apcheck/benchmark.py src/apcheck/catalog.py
+include src/apcheck/collector.py src/apcheck/compatibility.py src/apcheck/core.py
+include src/apcheck/dashboard.html src/apcheck/py.typed src/apcheck/electron.py
+include src/apcheck/desktop.py src/apcheck/desktop.html src/apcheck/desktop.css src/apcheck/desktop.js
+include src/apcheck/maintenance.py src/apcheck/reader.py src/apcheck/reports.py
+include src/apcheck/runners.py src/apcheck/scheduler.py src/apcheck/trace.py
+include src/apcheck/soak.py src/apcheck/soak_report.py src/apcheck/version.py
+prune tests
+include tests/test_acceptance.py tests/test_artifact.py tests/test_compatibility.py
+include tests/test_attest.py tests/test_benchmark.py tests/test_desktop.py
+include tests/test_dashboard.py tests/test_maintenance.py tests/test_reader.py
+include tests/test_trace.py tests/test_collector.py tests/test_soak.py tests/test_release.py
+

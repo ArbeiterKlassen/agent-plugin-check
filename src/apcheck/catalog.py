@@ -1,0 +1,188 @@
+"""Read local report summaries without loading embedded HTML or executing probes."""
+
+from __future__ import annotations
+
+import json
+import os
+import stat
+import tomllib
+from dataclasses import dataclass, fields
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from .core import Target, assess
+
+
+@dataclass(frozen=True)
+class Catalog:
+    reports: tuple[Path, ...] = ()
+    plugins: tuple[Path, ...] = ()
+    max_reports: int = 100
+    max_bytes: int = 8 * 1024 * 1024
+    depth: int = 4
+    max_entries: int = 5000
+    detail_limit: int = 100
+
+    @classmethod
+    def load(cls, config: Path | None, reports=(), plugins=()) -> Catalog:
+        values = {}
+        if config:
+            with config.open("rb") as stream:
+                values = tomllib.load(stream)
+            if set(values) - {f.name for f in fields(cls)}:
+                raise ValueError("unknown catalog option")
+        for key, extra in (("reports", reports), ("plugins", plugins)):
+            paths = values.pop(key, [])
+            if not isinstance(paths, list) or not all(isinstance(s, str) and s.strip() for s in paths):
+                raise ValueError(f"{key} must be a list of paths")
+            base = config.parent if config else Path.cwd()
+            roots = dict.fromkeys(p.resolve(strict=True) for p in [*(base / s for s in paths), *extra])
+            if not all(p.is_dir() for p in roots):
+                raise ValueError("expected directories")
+            values[key] = tuple(roots)
+        if not values["reports"] and not values["plugins"]:
+            raise ValueError("provide --reports, --plugin or a catalog config")
+        for key in ("max_reports", "max_bytes", "depth", "max_entries", "detail_limit"):
+            value = values.get(key, getattr(cls, key))
+            if type(value) is not int or value < (0 if key == "depth" else 1):
+                raise ValueError(f"invalid {key}")
+        return cls(**values)
+
+
+def plain(value: Any) -> str:
+    return str(value)[:300] if type(value) in (str, int, float) else ""
+
+
+def project(row, keys):
+    return {key: plain(row.get(key)) for key in keys.split()}
+
+
+def records(data, key):
+    rows = data.get(key, [])
+    if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+        raise ValueError(key)
+    return rows
+
+
+def summary(data, source, stamp, limit):
+    if not isinstance(data, dict) or not isinstance(data.get("summary"), dict):
+        raise ValueError("summary")
+    schema = data.get("schema")
+    if type(schema) is int and schema == 1 and isinstance(data.get("inventory"), list):
+        kind = "audit"
+        groups = {
+            "inventory": "name host version files bytes artifact_sha256",
+            "compatibility": "target host host_version plugin_version status authentication reason",
+            "findings": "target severity rule file line message ignored",
+            "probes": "name kind reason",
+        }
+        totals = "targets files errors reviews blockers ignored"
+    elif schema == "apcheck.benchmark/1":
+        kind = "benchmark"
+        groups = {"comparisons": "probe metric statistic value baseline delta tolerance status"}
+        totals = "planned completed probes regressions insufficient"
+    elif schema == "apcheck.soak/1":
+        kind = "soak"
+        groups = {"runs": "name kind reason cycle"}
+        totals = "planned completed failed retries recovered"
+    else:
+        raise ValueError("unknown report schema")
+    result = dict(
+        kind=kind,
+        source=source,
+        stamp=stamp,
+        truncated=False,
+        summary=project(data["summary"], totals),
+        **project(data, "status revision lane workload started_utc version"),
+    )
+    if not result["status"]:
+        raise ValueError("missing status")
+    for key, keys in groups.items():
+        rows = records(data, key)
+        result["truncated"] |= len(rows) > limit
+        result[key] = [project(r, keys) for r in rows[:limit]]
+        if key in ("runs", "probes"):
+            for item, raw in zip(result[key], rows):
+                item["status"] = "pass" if raw.get("passed") is True else "unconfirmed"
+    return result
+
+
+def linked(info):
+    return (
+        stat.S_ISLNK(info.st_mode)
+        or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+    )
+
+
+def discover(config: Catalog, warnings):
+    """Bound traversal even on wide trees. Never follow nested directory links."""
+    remaining = config.max_entries
+    files: dict[Path, float] = {}
+    pending = [(root, 0) for root in config.reports]
+    while pending:
+        parent, depth = pending.pop()
+        try:
+            if linked(parent.lstat()):
+                continue
+            with os.scandir(parent) as entries:
+                for entry in entries:
+                    if remaining <= 0:
+                        warnings.append("达到目录扫描上限，结果可能不完整")
+                        return files
+                    remaining -= 1
+                    path = Path(entry.path)
+                    info = entry.stat(follow_symlinks=False)
+                    if linked(info):
+                        continue
+                    if stat.S_ISDIR(info.st_mode) and depth < config.depth:
+                        pending.append((path, depth + 1))
+                    if entry.name in ("report.json", "benchmark.json", "soak.json"):
+                        # Windows DirEntry.stat() may report zero links even for regular files.
+                        if stat.S_ISREG(info.st_mode) and path.lstat().st_nlink == 1:
+                            files[path] = info.st_mtime
+        except OSError:
+            warnings.append(f"无法完整读取目录 · {parent.name}")
+    return files
+
+
+def read_catalog(config: Catalog, *, scan=False):
+    warnings: list[str] = []
+    items = []
+    files = discover(config, warnings)
+    ordered = sorted(files, key=lambda p: (files[p], str(p)), reverse=True)
+    if len(files) > config.max_reports:
+        warnings.append(f"仅展示最近 {config.max_reports} 份报告")
+    for path in ordered[: config.max_reports]:
+        source = f"{path.parent.name}/{path.name}"
+        try:
+            if linked(path.lstat()) or not any(
+                path.resolve().is_relative_to(root) for root in config.reports
+            ):
+                raise ValueError("redirected report")
+            with path.open("rb") as stream:
+                payload = stream.read(config.max_bytes + 1)
+            if len(payload) > config.max_bytes:
+                raise ValueError("report exceeds configured budget")
+            stamp = datetime.fromtimestamp(files[path], timezone.utc).isoformat()
+            items.append(summary(json.loads(payload), source, stamp, config.detail_limit))
+        except (ValueError, OSError, TypeError, RecursionError, OverflowError):
+            warnings.append(f"已跳过无法解析或超限的报告 · {source}")
+    if scan:
+        for folder in config.plugins:
+            try:
+                if linked(folder.lstat()) or folder.resolve(strict=True) != folder or not folder.is_dir():
+                    raise ValueError("plugin directory changed")
+                report = assess([Target(folder)], fingerprint=True)
+                items.insert(
+                    0,
+                    summary(
+                        report,
+                        f"{folder.name} · 静态复查",
+                        datetime.now(timezone.utc).isoformat(),
+                        config.detail_limit,
+                    ),
+                )
+            except (OSError, ValueError, RecursionError, TypeError, OverflowError):
+                warnings.append(f"无法复查 · {folder.name}")
+    return {"items": items, "warnings": warnings, "plugins": [p.name for p in config.plugins]}

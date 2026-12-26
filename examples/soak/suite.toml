@@ -1,0 +1,10 @@
+# Only for the bundled synthetic fixture. No network or user data.
+[[probe]]
+name = "steady"
+command = ["{python}", "-I", "-B", "fixture.py"]
+kind = "mcp"
+timeout = 8
+required = ["tick"]
+calls = [{tool = "tick", args = {mode = "stable"}, contains = "OK", repeat = 24}]
+# Windows Python venv launchers can have interpreter and console children.
+limits = { reply_bytes = 16, output_bytes = 32768, sampled_rss_mib = 128 }

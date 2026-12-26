@@ -1,0 +1,22 @@
+# Example tolerances. Calibrate them on the target machine before use as release gates.
+discard_rounds = 1
+
+[[rule]]
+metric = "duration_ms"
+statistic = "median"
+min_samples = 5
+percent = 20
+noise_floor = 25
+mad_factor = 3
+
+[[rule]]
+metric = "sampled_rss_mib"
+min_samples = 5
+percent = 15
+noise_floor = 5
+
+[[rule]]
+metric = "reply_bytes"
+min_samples = 5
+percent = 10
+noise_floor = 32

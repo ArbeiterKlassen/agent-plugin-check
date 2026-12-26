@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-__SCRIPT_HASH__'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Agent Plugin Check · 插件验收报告</title>
+<style>
+:root {
+  color-scheme:light;
+  --bg:#f4f6f7; --paper:#fff; --alt:#f6f8fa; --hover:#ecf5f4; --ink:#192936;
+  --dim:#536575; --line:#dae1e6; --accent:#006854; --focus:#175bc3;
+  --bad:#a1282f; --bad-bg:#fff0ef; --warn:#824700; --warn-bg:#fff2d6;
+  --good:#006553; --good-bg:#def4eb; --mono:ui-monospace,Consolas,monospace;
+}
+:root[data-theme=dark] {
+  color-scheme:dark;
+  --bg:#101820; --paper:#17222d; --alt:#1c2a37; --hover:#203a40; --ink:#eef5f8;
+  --dim:#b3c3cf; --line:#344655; --accent:#70e1c4; --focus:#8abbff;
+  --bad:#ffada5; --bad-bg:#472930; --warn:#ffd089; --warn-bg:#42321f;
+  --good:#75e4c4; --good-bg:#143e37;
+}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--bg);font:14px/1.6 "Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+main,header>div{width:min(1200px,92%);margin:auto}
+header{background:#102637;color:#fbffff;border-bottom:1px solid #264252}
+header>div,.bar,.actions,.brand,nav,footer,.pager,.status,.tabs{display:flex;align-items:center;gap:12px}
+header>div,.bar,footer{justify-content:space-between;flex-wrap:wrap}
+header>div{min-height:62px;padding:10px 0}
+.brand{font-size:16px;letter-spacing:.1px;font-weight:600;gap:9px}
+.brand small,nav a{font:13px var(--mono);color:#c3d6e5}
+.brand svg{color:#65dfbd}
+nav{gap:20px}
+a{color:inherit;text-decoration:none}
+a:hover{text-decoration:underline}
+button,input,select{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:5px;padding:7px 12px;min-height:38px}
+button,select{cursor:pointer}
+button{font-weight:600}
+button:disabled{opacity:.52;cursor:default}
+button:not(:disabled):hover{background:var(--hover);color:var(--accent)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+header :focus-visible{outline-color:#80e7d0}
+#theme{background:transparent;color:#fff;border-color:#587284;display:flex;align-items:center;gap:7px;min-height:34px;padding:5px 11px;font-size:13px}
+#theme:hover{background:#223e52}
+.title{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:27px 0 21px}
+.title p{grid-column:1/-1}
+.title .status{grid-column:2;grid-row:1/3}
+h1{font-size:28px;line-height:1.35;letter-spacing:.4px;margin:0}
+p,small,footer,th,caption{color:var(--dim)}
+p{margin:4px 0}
+.status{padding:7px 13px;border-radius:4px;font-weight:600;font-size:15px;gap:9px}
+.status span{font:700 13px var(--mono);letter-spacing:1px}
+.fail{color:var(--bad);background:var(--bad-bg)}
+.review{color:var(--warn);background:var(--warn-bg)}
+.pass{color:var(--good);background:var(--good-bg)}
+.muted{color:var(--dim);background:var(--alt)}
+#stats,.box{background:var(--paper);border:1px solid var(--line);border-radius:8px}
+#stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:hidden}
+#stats button{text-align:left;padding:17px 22px 18px;font-weight:400;border:0;border-radius:0;min-width:0}
+#stats button+button{border-left:1px solid var(--line)}
+#stats :focus-visible{outline-offset:-4px}
+#stats strong{font:600 30px/1.4 var(--mono);display:block;margin:4px 0;font-variant-numeric:tabular-nums}
+#stats .fail,#stats .review,#stats .pass{background:none}
+#stats small{font-size:13px;display:block}
+#stats span{display:flex;align-items:center;justify-content:space-between;font-weight:600}
+#stats span::after{content:"↗";color:var(--dim);font:16px system-ui}
+#scope{display:flex;gap:10px;align-items:baseline;margin:15px 0 23px;font-size:13px}
+#scope::before{content:"i";flex:none;text-align:center;border:1px solid currentColor;width:16px;height:16px;border-radius:50%;font:600 12px/16px var(--mono)}
+.box{padding:0 22px}
+.tabs{gap:26px;border-bottom:1px solid var(--line)}
+.tabs button{border:0;border-radius:0;border-bottom:3px solid transparent;display:flex;gap:8px;align-items:center;color:var(--dim);padding:16px 1px 13px;font-size:15px}
+.tabs button[aria-pressed=true]{color:var(--accent);border-bottom-color:currentColor}
+.tabs small{background:var(--alt);font:600 13px var(--mono);border-radius:3px;padding:3px 6px}
+.tabs button[aria-pressed=true] small{background:var(--good-bg);color:var(--good)}
+.tools{margin:16px 0;gap:10px}
+.tools .actions{gap:9px;min-width:0;flex-wrap:wrap}
+#query{width:clamp(230px,26vw,360px);padding-left:34px}
+.search{position:relative}
+.search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--dim);pointer-events:none}
+#query::placeholder{color:var(--dim)}
+#reset{border-color:transparent;background:none;color:var(--accent);white-space:nowrap}
+#count,footer{font-size:13px}
+table{width:100%;border-spacing:0;text-align:left;table-layout:fixed}
+thead th{font-size:13px;background:var(--alt);position:sticky;top:0;z-index:1}
+th,td{padding:12px 14px;vertical-align:top;overflow-wrap:anywhere;border-bottom:1px solid var(--line)}
+th:first-child{width:13%}
+th:nth-child(2){width:29%}
+th:nth-child(3){width:21%}
+td{padding-block:15px}
+td:nth-child(2){font-weight:600}
+td small{font:13px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;display:block;margin-top:4px}
+td:nth-child(2) small,.code,code{font:13px/1.55 var(--mono)}
+tr:hover td{background:var(--hover)}
+.tag{display:inline-flex;align-items:center;gap:6px;border-radius:4px;font-weight:600;font-size:13px;padding:3px 9px}
+.tag::before{content:"";flex:none;border-radius:50%;width:6px;height:6px;background:currentColor}
+details{margin-top:5px;font-weight:400}
+summary{font-size:13px;cursor:pointer;color:var(--accent);width:fit-content}
+code{display:block;direction:ltr;unicode-bidi:isolate;user-select:all;white-space:pre-wrap;background:var(--alt);padding:7px;margin-top:5px}
+code:focus{outline-offset:1px}
+.empty{text-align:center;padding:44px 10px;color:var(--dim);font-weight:400}
+#note{font-size:13px;max-width:76ch}
+.bottom{padding:14px 0}
+.pager span{font:14px var(--mono)}
+.pager[hidden]{display:none}
+footer{padding:15px 0 28px}
+footer span:last-child{font-family:var(--mono)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:940px){
+  #stats button{padding:14px}
+  th,td{padding:11px 8px}
+  .tabs{gap:19px}
+  .tag{padding:3px 6px}
+  th:first-child{width:15%}
+}
+@media(max-width:760px){
+  .title{padding:19px 0 15px}
+  .brand{font-size:15px}
+  header>div{gap:6px}
+  nav{gap:15px}
+  h1{font-size:22px}
+  .status{font-size:13px;padding:5px 9px}
+  #stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #stats button:nth-child(odd){border-left:0}
+  #stats button:nth-child(n+3){border-top:1px solid var(--line)}
+  #stats strong{font-size:24px}
+  #stats small{font-size:12px}
+  #scope{margin:10px 0 16px}
+  .box{padding:0 13px}
+  .tabs{display:grid;grid-template-columns:1fr 1fr;gap:0 11px}
+  .tabs button{padding:10px 5px 8px;font-size:14px;justify-content:space-between}
+  .tools{margin:12px 0}
+  .tools .actions{width:100%}
+  .search,#query{width:100%}
+  select{flex:auto;min-width:0;max-width:100%}
+  table,tbody,tr,td{display:block;width:100%}
+  thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  tr{border-top:1px solid var(--line);padding:12px 0}
+  td{border:0;padding:3px 0}
+  td[data-label]{display:grid;grid-template-columns:5em minmax(0,1fr);column-gap:4px}
+  td[data-label]::before{content:attr(data-label);font:13px/1.6 "Microsoft YaHei",sans-serif;color:var(--dim);grid-row:1;grid-column:1}
+  td[data-label]>*{grid-column:2;justify-self:start}
+  td small{margin-top:2px}
+  .bottom{border-top:1px solid var(--line)}
+}
+@media(max-width:540px){
+  nav{width:100%}
+  #theme{margin-left:auto}
+  .title{display:grid;grid-template-columns:1fr auto;gap:7px}
+  .title p{margin:0;grid-column:1/-1;font-size:13px}
+  .title .status{grid-row:1}
+  h1{font-size:21px}
+  #stats button{padding:11px}
+}
+@media(max-width:360px){.status span{display:none}.tabs button{font-size:13px}#stats small{font-size:11px}}
+@media print{
+  :root,:root[data-theme]{color-scheme:light;--bg:white;--paper:white;--alt:#eee;--ink:#111;--dim:#333;--accent:#00483b;--line:#ccc}
+  header,header .brand small{background:white;color:#111}
+  nav,.tools .actions,.pager,.tabs button[aria-pressed=false],#stats span::after{display:none}
+  tr{break-inside:avoid}
+  thead th{position:static}
+}
+</style>
+</head>
+<body>
+<header><div>
+  <div class="brand">
+    <svg aria-hidden="true" width="27" height="27" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M4 8.5 14 3l10 5.5V20L14 25 4 20Z"/><path d="m9 14 3.5 3.5L19 11"/></svg>
+    Agent Plugin Check <small>v__VERSION__</small>
+  </div>
+  <nav aria-label="报告文件">
+    <a href="report.json">JSON</a><a href="report.sarif">SARIF</a><a href="junit.xml">JUnit</a>
+    <button id="theme" type="button" aria-label="切换深色模式" aria-pressed="false">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 13a9 9 0 1 1-10-10 8 8 0 0 0 10 10Z"/></svg>
+      <span></span>
+    </button>
+  </nav>
+</div></header>
+<main>
+  <div class="bar title"><h1>插件验收报告</h1><div id="badge" class="status"></div><p id="subtitle"></p></div>
+  <noscript>本页需要 JavaScript 才能显示结果。可以离线查看同目录的 report.json。</noscript>
+  <div id="stats" role="group" aria-label="本轮结果，选择指标查看明细"></div>
+  <p id="scope"></p>
+  <section class="box" aria-label="验收明细">
+    <div id="tabs" class="tabs" role="group" aria-label="报告视图"></div>
+    <div class="bar tools">
+      <div class="actions">
+        <label class="search">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+          <input type="search" id="query" aria-label="搜索当前视图" placeholder="查找对象、规则或文件" autocomplete="off" spellcheck="false">
+        </label>
+        <select id="filter" aria-label="筛选当前视图"></select>
+        <button id="reset" type="button">清除筛选</button>
+      </div>
+      <p id="count" role="status" aria-atomic="true"></p>
+    </div>
+    <table role="table" aria-describedby="note">
+      <caption id="caption" class="sr"></caption>
+      <thead id="head" role="rowgroup"></thead>
+      <tbody id="body" role="rowgroup"></tbody>
+    </table>
+    <div class="bar bottom">
+      <p id="note"></p>
+      <div class="pager" hidden>
+        <button id="prev" type="button">上一页</button>
+        <span id="page"></span>
+        <button id="next" type="button">下一页</button>
+      </div>
+    </div>
+  </section>
+  <footer><span>静态线索需人工复核。进程与内存为采样值，短任务可能漏采。</span><span id="foot"></span></footer>
+</main>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+'use strict'
+const $ = id => document.getElementById(id)
+const data = JSON.parse($('data').textContent)
+const {summary, findings, probes, inventory, compatibility = [], skipped_probes = []} = data
+const fmt = n => Number(n).toLocaleString('zh-CN')
+const passed = data.status === 'pass'
+const required = compatibility.filter(item => item.required)
+const hostPass = h => h.status === 'pass' && h.source === 'recorded'
+const totalProbes = probes.length + skipped_probes.length
+const hostSummary = required.length
+  ? '已启用宿主门禁，' + required.filter(hostPass).length + ' / ' + required.length + ' 项必需记录符合条件。'
+  : '未启用宿主门禁。'
+function add(parent, tag, value, cls) {
+  const node = document.createElement(tag)
+  if (value != null) node.textContent = String(value)
+  if (cls) node.className = cls
+  parent.append(node)
+  return node
+}
+function theme(dark) {
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+  $('theme').setAttribute('aria-pressed',String(dark))
+  $('theme').querySelector('span').textContent = dark ? '浅色' : '深色'
+}
+theme(matchMedia('(prefers-color-scheme: dark)').matches)
+$('theme').onclick = () => theme(document.documentElement.dataset.theme !== 'dark')
+$('badge').classList.add(passed ? 'pass' : 'fail')
+add($('badge'),'span',passed ? 'PASS' : 'FAIL')
+$('badge').append(passed ? '门禁通过' : '门禁未通过')
+const policy = new Map([['error','阻塞错误'],['review','阻塞错误与待复核项'],['new','检查新增错误与强制项']])
+$('subtitle').textContent = '检查 ' + fmt(summary.targets) + ' 个对象 · ' + fmt(summary.files) +
+  ' 个文件　/　' + (policy.get(data.gate) || '自定义门禁') + '（' + data.gate + '）'
+$('scope').textContent = hostSummary + (compatibility.length
+  ? (compatibility.some(h=>h.authentication==='verified')
+    ? '已验签的记录按批次、宿主和产物摘要复核。签名不代替界面实测。'
+    : '外部实机记录按本轮版本和产物摘要比对，未验签。人工声明与模拟结果单列。')
+  : '本轮没有宿主回归记录，不能据此判定宿主兼容。')
+$('foot').textContent = '基线未再出现 ' + fmt(data.absent.length) + ' 项　·　Schema ' + data.schema
+
+const hostState = new Map([
+  ['pass',['记录通过','pass']], ['fail',['失败','fail']], ['unverified',['未核验','muted']],
+  ['missing',['缺证','review']], ['mismatch',['不匹配','fail']]
+])
+const sources = new Map([['recorded','外部实机记录'],['manual','人工声明'],['simulated','模拟测试'],['none','无记录']])
+function row(tag, tone, name, sub, kind, detail, note, extra, disclosure, value, keys = '') {
+  return {tag,tone,name,sub,kind,detail,note,extra,disclosure,value,
+    text:[tag,name,sub,kind,detail,note,extra,value,keys].join(' ').toLowerCase()}
+}
+function issue(f) {
+  const name = f.blocks ? '阻塞' : f.ignored ? '豁免' : f.severity === 'error' ? '已有错误' : '复核'
+  const tone = f.blocks ? 'fail' : f.ignored ? 'muted' : 'review'
+  const location = f.file ? f.file + ':' + f.line : ''
+  const delta = f.delta === 'new' ? '本轮新增' : f.delta === 'existing' ? '基线已有' : ''
+  const result = row(name,tone,f.target,location,f.rule,[f.severity === 'error' ? '错误' : '待复核',delta].filter(Boolean).join(' · '),
+    f.message,f.ignored ? '豁免依据　' + f.ignored : '','问题指纹',f.id,f.severity + ' ' + f.delta)
+  result.review = f.severity === 'review' && !f.ignored
+  return result
+}
+function host(h) {
+  const state = h.status === 'pass' && !hostPass(h) ? 'unverified' : h.status
+  const [label,tone] = hostState.get(state) || ['未核验','muted']
+  return row(label,tone,h.target,'插件 ' + (h.plugin_version || '版本未知'),h.host + ' ' + (h.host_version || ''),
+    (sources.get(h.source) || '未知来源') + (h.authentication==='verified' ? ' · 已验签' : '') + (h.required ? ' · 必需' : ' · 仅展示'),
+    h.reason || '未提供说明',h.observed_at,'产物 SHA-256',h.artifact_sha256,h.source + ' ' + state)
+}
+function metrics(obj) {
+  return Object.entries(obj || {}).map(([k,v]) => k + ' = ' + (typeof v === 'object' ? JSON.stringify(v) : v)).join(' · ')
+}
+function probe(p) {
+  const info = metrics(p.metrics)
+  return row(p.passed ? '通过' : '失败',p.passed ? 'pass' : 'fail',p.name,'',p.kind,'',p.reason || info || '—',p.reason ? info : '')
+}
+function asset(a) {
+  const signals = Object.entries(a.signals || {}).filter(([,n]) => n).map(([k,n]) => k + ' × ' + n)
+  return row(a.host,'muted',a.name,a.version ? 'v' + a.version : '',fmt(a.files) + ' 个文件',
+    '跳过 ' + fmt(a.skipped || 0) + ' 个',signals.join(' · ') || '—','','产物 SHA-256',a.artifact_sha256)
+}
+const views = {
+  issues:{
+    label:'问题定位',columns:['处理','对象与位置','规则','检查说明'],placeholder:'查找对象、规则、文件或指纹',
+    empty:'本轮没有发现问题', hint:'按阻塞、待复核、豁免排列。可展开问题指纹进行基线比对。',
+    rows:findings.map(issue).sort((a,b) => rank(a) - rank(b))
+  },
+  matrix:{
+    label:'兼容矩阵',columns:['状态','检查对象','宿主版本','证据说明'],placeholder:'查找宿主、版本、来源或摘要',
+    empty:'没有宿主回归记录。使用 --host-evidence 导入记录，或使用 --require-host 设置必需项。',
+    hint:'仅必需项影响门禁。记录通过表示本次提交的外部证据符合检查要求。',rows:compatibility.map(host)
+  },
+  probes:{
+    label:'动态测试',columns:['结果','测试名称','类型','测量结果'],placeholder:'查找测试名称、类型或测量结果',
+    empty:'本轮未配置动态测试',hint:'未执行项计入计划总数，不计为通过。',
+    rows:probes.map(probe).concat(skipped_probes.map(n=>row('未执行','muted',n,'','—','','前置检查或维护步骤失败')))
+  },
+  assets:{
+    label:'资产清单',columns:['来源','检查对象','已读文件','静态信号'],placeholder:'查找来源、对象、信号或摘要',
+    empty:'本轮没有资产记录',hint:'文件数仅统计已读取的文件。使用 --fingerprint 可以单独采集产物摘要。',
+    rows:inventory.map(asset)
+  }
+}
+function rank(r) {
+  return r.tone === 'fail' ? 0 : r.tone === 'review' ? 1 : 2
+}
+const filter = $('filter'), query = $('query')
+const pageSize = 50
+let active, page = 0, selected = []
+const tabs = new Map()
+const values = new Map()
+for (const [id,view] of Object.entries(views)) {
+  const button = add($('tabs'),'button',view.label)
+  add(button,'small',fmt(view.rows.length))
+  button.onclick = () => openView(id)
+  tabs.set(id,button)
+}
+function stat(label,value,note,id,bucket,tone) {
+  const button = add($('stats'),'button')
+  add(button,'span',label)
+  add(button,'strong',value,tone)
+  add(button,'small',note)
+  button.onclick = () => {
+    openView(id,bucket)
+    tabs.get(id).focus({preventScroll:true})
+    $('tabs').scrollIntoView({block:'nearest'})
+  }
+}
+stat('阻塞项',fmt(summary.blockers),'共 ' + fmt(summary.errors) + ' 项错误','issues','阻塞',summary.blockers ? 'fail' : '')
+stat('待复核',fmt(summary.reviews),'已豁免 ' + fmt(summary.ignored) + ' 项','issues','@review',summary.reviews ? 'review' : '')
+stat('宿主记录通过',compatibility.length ? compatibility.filter(hostPass).length + ' / ' + compatibility.length : '—',
+  required.length ? required.length + ' 项必需' : '未启用宿主门禁','matrix','')
+stat('动态测试通过',totalProbes ? probes.filter(p=>p.passed).length + ' / ' + totalProbes : '—',
+  totalProbes ? '未执行 ' + skipped_probes.length + ' 项' : '未配置动态测试','probes','')
+function openView(id, preset) {
+  if (active) values.set(active,[filter.value,query.value,page])
+  active = id
+  const view = views[id]
+  const [bucket,search,index] = preset === undefined ? values.get(id) || ['', '', 0] : [preset,'',0]
+  for (const [k,b] of tabs) b.setAttribute('aria-pressed',String(k === id))
+  $('caption').textContent = view.label
+  $('note').textContent = view.hint
+  $('head').replaceChildren()
+  const head = add($('head'),'tr')
+  head.setAttribute('role','row')
+  for (const title of view.columns) {
+    const th = add(head,'th',title)
+    th.scope = 'col'
+    th.setAttribute('role','columnheader')
+  }
+  query.placeholder = view.placeholder
+  query.value = search
+  filter.replaceChildren()
+  add(filter,'option',id === 'assets' ? '全部来源' : '全部状态').value = ''
+  for (const v of new Set(view.rows.map(r => r.tag))) add(filter,'option',v).value = v
+  if (id === 'issues') add(filter,'option','待复核（含阻塞）').value = '@review'
+  if (bucket && !Array.from(filter.options).some(o => o.value === bucket)) add(filter,'option',bucket).value = bucket
+  filter.value = bucket
+  apply(index)
+}
+function apply(index = 0) {
+  const needle = query.value.toLowerCase().trim()
+  const bucket = filter.value
+  const rows = views[active].rows
+  selected = rows.filter(r => {
+    const keep = !bucket || r.tag === bucket || (active === 'issues' && bucket === '@review' && r.review)
+    return keep && (!needle || r.text.includes(needle))
+  })
+  render(index)
+}
+function cell(tr,i) {
+  const td = add(tr,'td')
+  td.setAttribute('role','cell')
+  td.dataset.label = views[active].columns[i]
+  return td
+}
+function textCell(tr,i,text,sub) {
+  const td = cell(tr,i)
+  add(td,'span',text,i === 2 ? 'code' : '')
+  if (sub) add(td,'small',sub)
+  return td
+}
+function render(index) {
+  const pages = Math.ceil(selected.length/pageSize)
+  page = Math.max(0,Math.min(index,pages-1))
+  const start = page * pageSize, end = Math.min(start+pageSize,selected.length)
+  const rows = views[active].rows
+  const body = $('body')
+  body.replaceChildren()
+  for (const r of selected.slice(start,end)) {
+    const tr = add(body,'tr')
+    tr.setAttribute('role','row')
+    add(cell(tr,0),'span',r.tag,'tag ' + r.tone)
+    textCell(tr,1,r.name,r.sub)
+    textCell(tr,2,r.kind,r.detail)
+    const notes = textCell(tr,3,r.note,r.extra)
+    if (r.value) {
+      const details = add(notes,'details')
+      add(details,'summary',r.disclosure)
+      const code = add(details,'code',r.value)
+      code.tabIndex = 0
+      code.onclick = () => getSelection().selectAllChildren(code)
+    }
+  }
+  if (!selected.length) {
+    const td = add(add(body,'tr'),'td',rows.length ? '没有匹配项，请调整筛选条件。' : views[active].empty,'empty')
+    td.colSpan = 4
+  }
+  $('count').textContent = (pages > 1 ? fmt(start+1) + '–' + fmt(end) + ' · ' : '') +
+    fmt(selected.length) + ' / ' + fmt(rows.length) + ' 条'
+  document.querySelector('.pager').hidden = pages <= 1
+  $('page').textContent = page+1 + ' / ' + pages
+  $('prev').disabled = page === 0
+  $('next').disabled = page+1 >= pages
+}
+function flip(delta) {
+  render(page+delta)
+  query.focus({preventScroll:true})
+  $('tabs').scrollIntoView({block:'start'})
+}
+$('prev').onclick = () => flip(-1)
+$('next').onclick = () => flip(1)
+filter.onchange = query.oninput = () => apply()
+$('reset').onclick = () => {
+  query.value = filter.value = ''
+  apply()
+  query.focus()
+}
+openView(findings.length ? 'issues' : compatibility.length ? 'matrix' : totalProbes ? 'probes' : 'assets')
+</script>
+</body>
+</html>

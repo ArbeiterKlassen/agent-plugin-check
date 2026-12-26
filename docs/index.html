@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>使用手册 · Agent Plugin Check</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --paper:#f8f8f4; --ink:#192b33; --sub:#506067; --line:#cbd2d1; --accent:#006854;
+    --panel:#142e32; --code:#e8f3ee; --signal:#b0ecad; --focus:#0465b4;
+  }
+  @media (prefers-color-scheme:dark) {
+    :root {
+      --paper:#131b20; --ink:#edf2f2; --sub:#b6c4c9; --line:#3a4b51; --accent:#97e3c9;
+      --panel:#091416; --focus:#a3d8ff;
+    }
+  }
+  * { box-sizing:border-box }
+  html { scroll-padding-top:1rem }
+  body { margin:0; color:var(--ink); background:var(--paper); font:16px/1.65 system-ui,"Microsoft YaHei",sans-serif }
+  a { color:var(--accent); text-underline-offset:.25em }
+  :focus-visible { outline:3px solid var(--focus); outline-offset:4px }
+  code, small, kbd, .n { font-family:Consolas,ui-monospace,monospace }
+  .wrap { max-width:1100px; margin:auto; padding-inline:clamp(18px,4vw,48px) }
+  header, nav, footer, .run, .brand, .search { display:flex; align-items:center; gap:1em }
+  header, footer { justify-content:space-between; flex-wrap:wrap; padding-block:22px; border-bottom:1px solid var(--line) }
+  .brand { gap:10px; font-size:17px; font-weight:700; letter-spacing:-.03em }
+  .brand svg { width:27px; color:var(--accent) }
+  small, nav a { font-size:14px }
+  nav { flex-wrap:wrap }
+  nav a { text-decoration:none }
+  nav a:hover, .item:hover strong { text-decoration:underline }
+  .hero { display:grid; grid-template-columns:1fr minmax(0,1.08fr); gap:5%; padding-block:clamp(36px,6vw,78px); align-items:center }
+  .kicker { color:var(--accent); font-weight:600; letter-spacing:.1em }
+  h1, h2, p { margin:0 }
+  h1 { font-size:clamp(31px,4vw,48px); line-height:1.28; margin:12px 0 18px; letter-spacing:-.04em }
+  p, footer, .desc { color:var(--sub) }
+  .hero p { max-width:29em }
+  .terminal { min-width:0; background:var(--panel); color:var(--code); padding:22px 24px; border-radius:6px; font-size:14px }
+  .terminal small { color:var(--signal) }
+  .examples { display:flex; flex-wrap:wrap; gap:4px 12px; margin-top:12px }
+  .examples button { padding:5px 0; border:0; border-bottom:2px solid transparent; border-radius:0 }
+  .examples button[aria-pressed=true] { border-color:currentColor; color:var(--signal) }
+  .run { justify-content:space-between; border-bottom:1px solid #446263; padding-bottom:12px }
+  button { cursor:pointer; padding:4px 10px; color:var(--code); background:transparent; border:1px solid #788d8d; border-radius:4px; font:inherit }
+  button:hover { color:var(--signal) }
+  button:focus-visible { outline-color:var(--signal) }
+  pre { margin:.9rem 0; white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.9 }
+  .terminal p { color:#bcd3d2; font-size:13px }
+  .search { gap:14px; padding-block:12px; border-block:1px solid var(--line) }
+  .search svg { width:23px; flex:none }
+  input { flex:1; min-width:0; background:transparent; padding:6px 0; font:inherit; border:0; color:var(--ink) }
+  input::placeholder { color:var(--sub) }
+  output { color:var(--sub); font-size:14px }
+  kbd { border:1px solid var(--line); padding:0 8px; border-radius:4px; font-size:14px }
+  section.topic { display:grid; grid-template-columns:25% minmax(0,1fr); align-items:start; padding-block:32px; border-bottom:1px solid var(--line) }
+  h2 { font-size:19px; line-height:1.5 }
+  .n { display:block; font-size:14px; color:var(--accent); margin-bottom:4px }
+  .item { display:grid; grid-template-columns:30% 1fr 1em; gap:16px; padding:15px 0; align-items:baseline; text-decoration:none; overflow-wrap:anywhere }
+  .item + .item { border-top:1px solid var(--line) }
+  .item strong { font-weight:600; color:var(--ink) }
+  .item:hover strong { color:var(--accent) }
+  .item::after { content:"↗" }
+  .desc, footer { font-size:14px }
+  #empty { padding:2em 0 }
+  footer { border:0; padding-bottom:40px }
+  [hidden] { display:none !important }
+  @media (max-width:760px) {
+    .hero, section.topic { grid-template-columns:minmax(0,1fr); gap:22px }
+    section.topic { gap:10px; padding-block:24px }
+    .n { display:inline; margin-right:12px }
+    .item { grid-template-columns:1fr 1em; gap:4px }
+    .desc { grid-column:1 / -1 }
+    .item::after { grid-area:1/2 }
+    .terminal { padding:16px }
+    .search { gap:9px }
+    kbd { display:none }
+    nav { gap:14px }
+    h1 { font-size:clamp(28px,6vw,38px) }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header id="top">
+  <div class="brand">
+    <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+      <path d="M12 3H3v22h9M16 3h9v22h-9M8 14l4 4 8-9"/>
+    </svg>
+    Agent Plugin Check
+  </div>
+  <nav aria-label="手册导航"><a href="#guides">查手册</a><a href="../README.md">项目说明</a><a href="../CONTRIBUTING.md">参与改进</a></nav>
+</header>
+<main>
+  <section class="hero" aria-labelledby="title">
+    <div>
+      <small class="kicker">使用手册　/　v0.5.0</small>
+      <h1 id="title">插件升级前，<br>先做一次本地检查。</h1>
+      <p>从静态扫描开始，检查插件入口、技能说明和脚本。打开本地报告，按风险决定是否继续做性能测试和宿主验收。</p>
+    </div>
+    <div class="terminal">
+      <div class="run"><small>Python 3.11+　·　源码根目录</small><button id="copy" hidden>复制命令</button></div>
+      <div class="examples" role="group" aria-label="切换示例" hidden>
+        <button aria-pressed="true" data-example="static">首次扫描</button>
+        <button aria-pressed="false" data-example="delta">比较结果</button>
+        <button aria-pressed="false" data-example="probe">工具调用</button>
+      </div>
+      <pre><code id="commands">python -m pip install .
+apcheck examples/echo -o reports/static
+apcheck-desktop --reports reports</code></pre>
+      <p id="hint">在独立环境中安装已审核的源码。静态检查不会启动被测插件。</p>
+      <p role="status" id="feedback"></p>
+    </div>
+  </section>
+  <div class="search" id="guides" role="search" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+      <circle cx="10" cy="10" r="7"/><path d="m15 15 7 7"/>
+    </svg>
+    <input type="search" placeholder="查找主题或命令" aria-label="查找主题或命令" aria-keyshortcuts="/" autocomplete="off">
+    <output aria-live="polite"></output><kbd aria-hidden="true">/</kbd>
+  </div>
+  <p id="empty" hidden>没有匹配的条目。按 Esc 清空搜索，或试试「签名」「基准」「MCP」。</p>
+  <section class="topic">
+    <h2><span class="n">01</span>检查与报告</h2>
+    <div>
+      <a class="item" href="rules.md" data-keywords="static PKG JS SKILL PY SCOPE --policy --gate">
+        <strong>检查规则</strong><span class="desc">查看入口缺失、脚本语法、检查范围与豁免条件。</span>
+      </a>
+      <a class="item" href="dashboard.md" data-keywords="apcheck-report dashboard MCP quality_report index.html">
+        <strong>阅读离线报告</strong><span class="desc">用 report.json、SARIF 和 JUnit 定位阻塞项。</span>
+      </a>
+      <a class="item" href="desktop.md" data-keywords="--config --plugin catalog 目录 桌面管理器">
+        <strong>验收工作台</strong><span class="desc">用 apcheck-desktop --reports 汇总本地报告，按需指定插件目录。</span>
+      </a>
+    </div>
+  </section>
+  <section class="topic">
+    <h2><span class="n">02</span>测试与测量</h2>
+    <div>
+      <a class="item" href="probes.md" data-keywords="--suite token CI 工具">
+        <strong>配置动态探针</strong><span class="desc">审查套件后用 --execute 检查命令、stdio MCP 与输出预算。</span>
+      </a>
+      <a class="item" href="soak.md" data-keywords="RSS 句柄 --jobs --rounds 进程">
+        <strong>稳定性测试</strong><span class="desc">用 apcheck.soak 重复调用，观察并发失败和内存增长。</span>
+      </a>
+      <a class="item" href="benchmark.md" data-keywords="回归 --baseline compare history 耗时 退化 p95 median">
+        <strong>性能基准</strong><span class="desc">用 apcheck.benchmark 比较两批延迟、资源与回复大小。</span>
+      </a>
+    </div>
+  </section>
+  <section class="topic">
+    <h2><span class="n">03</span>宿主与证据</h2>
+    <div>
+      <a class="item" href="compatibility.md" data-keywords="--require-host --host-evidence apcheck.collector Codex DSH">
+        <strong>兼容矩阵</strong><span class="desc">采集冷启动、历史恢复、会话回切和可编辑输入的实机记录。</span>
+      </a>
+      <a class="item" href="attest.md" data-keywords="--trusted-key --signing-key --evidence-context --host-sha256 验签 attest">
+        <strong>签名验收</strong><span class="desc">在独立环境核验采集批次、宿主摘要与 Ed25519 签名。</span>
+      </a>
+      <a class="item" href="maintenance.md" data-keywords="--electron --dsh-tasks --resolve --operation 更新">
+        <strong>维护与恢复</strong><span class="desc">检查 DSH 的 Electron 入口，处理升级中断和回滚。</span>
+      </a>
+    </div>
+  </section>
+  <section class="topic">
+    <h2><span class="n">04</span>集成与发行</h2>
+    <div>
+      <a class="item" href="../examples/sdk/README.md" data-keywords="Target assess write_reports API">
+        <strong>Python SDK</strong><span class="desc">在自己的脚本中调用检查器，生成可复查的报告。</span>
+      </a>
+      <a class="item" href="../integrations/agent-plugin-check/SKILL.md" data-keywords="skill DSH Codex">
+        <strong>Agent 技能</strong><span class="desc">把验收步骤接入本机 Agent，区分静态结果与实机证据。</span>
+      </a>
+      <a class="item" href="release.md" data-keywords="stage verify CI LICENSE MIT 安装">
+        <strong>构建与发布</strong><span class="desc">核对导出清单、源码包、wheel 与安装后的命令入口。</span>
+      </a>
+    </div>
+  </section>
+</main>
+<footer><span>本页可离线使用。详细指南为 Markdown 文件。</span><a href="../LICENSE">MIT 许可</a><a href="#top">回到顶部 ↑</a></footer>
+</div>
+<script>
+  const input = document.querySelector("input");
+  const groups = document.querySelectorAll(".topic");
+  const count = document.querySelector("output");
+  const copy = document.querySelector("#copy");
+  const feedback = document.querySelector("#feedback");
+  const commands = document.querySelector("#commands");
+  const hint = document.querySelector("#hint");
+  const examples = {
+    static: [commands.textContent, hint.textContent],
+    delta: [
+      "apcheck examples/echo --baseline reports/static/report.json --gate new -o reports/next",
+      "先完成首次扫描，修改示例后再运行。基线和当前检查必须使用相同的对象名。"
+    ],
+    probe: [
+      "apcheck examples/echo --suite examples/suite.toml --execute -o reports/trial",
+      "此命令会启动进程。请先审查套件和目标程序，仅在可信环境中执行。"
+    ]
+  };
+  const buttons = document.querySelectorAll("[data-example]");
+  for (const button of buttons) {
+    button.addEventListener("click", () => {
+      for (const option of buttons) option.setAttribute("aria-pressed", String(button === option));
+      [commands.textContent, hint.textContent] = examples[button.dataset.example];
+      feedback.textContent = "";
+    });
+  }
+  function filter() {
+    const terms = input.value.toLowerCase().trim().split(/\s+/);
+    let total = 0;
+    for (const group of groups) {
+      const title = group.querySelector("h2").textContent;
+      let hits = 0;
+      for (const item of group.querySelectorAll(".item")) {
+        const text = [title, item.textContent, item.dataset.keywords, item.getAttribute("href")].join(" ").toLowerCase();
+        item.hidden = !terms.every(term => text.includes(term));
+        if (!item.hidden) hits++;
+      }
+      group.hidden = hits === 0;
+      total += hits;
+    }
+    count.textContent = total + " 篇";
+    document.querySelector("#empty").hidden = total !== 0;
+  }
+  input.addEventListener("input", filter);
+  document.addEventListener("keydown", event => {
+    if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === "/" && event.target !== input) {
+      event.preventDefault();
+      input.focus();
+    } else if (event.key === "Escape" && event.target === input) {
+      input.value = "";
+      filter();
+    }
+  });
+  copy.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(commands.textContent);
+      feedback.textContent = "已复制命令";
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(commands);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      feedback.textContent = "已选中命令，请使用系统复制快捷键。";
+    }
+  });
+  document.querySelector("#guides").hidden = false;
+  document.querySelector(".examples").hidden = false;
+  copy.hidden = false;
+  filter();
+</script>
+</body>
+</html>

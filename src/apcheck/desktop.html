@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>验收工作台 · Agent Plugin Check</title>
+<link rel="stylesheet" href="/desktop.css">
+<script src="/desktop.js" defer></script>
+<header>
+  <div class="brand"><svg viewBox="0 0 32 32" width="31" height="31" aria-hidden="true"><path d="M2 25 14 4h5l11 21h-6L16 11 8 25Z" fill="currentColor"/><circle cx="16" cy="23" r="3" fill="currentColor"/></svg>Agent Plugin Check</div>
+  <span class="local">本机工作台</span>
+  <button id="theme" aria-label="切换明暗主题">◐</button>
+  <button id="refresh">刷新</button><button id="scan" hidden>静态复查</button>
+</header>
+<main>
+  <div class="eyebrow">PLUGIN QUALITY / LOCAL</div>
+  <div class="title"><h1>验收记录</h1><span id="sync" role="status">正在读取</span></div>
+  <div id="warnings" role="alert"></div>
+  <section id="metrics" aria-label="当前目录统计"></section>
+  <div id="tools">
+    <nav aria-label="报告类型"><button data-kind="all" aria-pressed="true">全部</button><button data-kind="audit">插件</button><button data-kind="soak">稳定性</button><button data-kind="benchmark">性能</button></nav>
+    <input id="query" type="search" aria-label="搜索" placeholder="查插件、版本或报告">
+    <label><input id="attention" type="checkbox"> 仅需关注</label>
+  </div>
+  <div class="workspace">
+    <aside><div class="rail">报告历史 <span id="count"></span></div><div id="history"></div></aside>
+    <article id="details" aria-live="polite"></article>
+  </div>
+  <footer>仅读取本机报告。时间按文件修改时间排列，签名状态取自当时的验收记录。静态复查不会启动插件。</footer>
+</main>
+</html>

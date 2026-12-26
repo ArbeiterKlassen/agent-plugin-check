@@ -1,0 +1,11 @@
+# Requires an installed agent-plugin-check package in the active interpreter.
+[[probe]]
+name = "apcheck-report"
+command = ["{python}", "-I", "-B", "fixture.py"]
+kind = "mcp"
+required = ["quality_report"]
+timeout = 15
+calls = [
+    { tool = "quality_report", args = { section = "summary" }, contains = "pass", repeat = 12 },
+    { tool = "quality_report", args = { section = "inventory", offset = 10, limit = 10 }, contains = "fixture-19", repeat = 12 },
+]
