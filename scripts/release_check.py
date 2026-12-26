@@ -104,7 +104,13 @@ def inventory(root: Path) -> tuple[str, str, dict[str, bytes]]:
     module = MODULES[name]
     for line in files["MANIFEST.in"].decode().splitlines():
         line = line.strip()
-        if not line or line.startswith("#") or line == "prune tests":
+        if line == "prune tests":
+            require(
+                not any(n.startswith("tests/") for n in files),
+                "put prune tests before every explicit test include",
+            )
+            continue
+        if not line or line.startswith("#"):
             continue
         command, *entries = line.split()
         require(command == "include" and entries, "use explicit includes only")

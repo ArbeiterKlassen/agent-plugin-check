@@ -1,0 +1,18 @@
+# Copy outside the repository before adding local installation paths.
+# Use the same profile for discovery and execution. Pin exact versions
+# only after reviewing the version reported by each approved installation.
+hosts = ["dsh", "codex"]
+cycles = 2
+turns = 128
+timeout_s = 240
+
+[dsh]
+# executable = 'C:\Trusted\DeepSeek Harness\DeepSeek Harness.exe'
+# browser = 'C:\Trusted\Edge\Application\msedge.exe'
+# version = "0.3.0-rc.3"
+# track = ["resources/app/dsh/node_modules/@deepseek-ai/dsh-session/package.json"]
+
+[codex]
+# executable = 'C:\Trusted\Codex\codex.exe'
+# version = "0.180.0-alpha.5.1"
+# timeout_s = 360

@@ -22,7 +22,7 @@ python examples/check_host_gate.py
 ```sh
 python scripts/release_check.py stage --root . --out build/public
 python -m build build/public --outdir build/dist
-python scripts/release_check.py verify --root . --dist build/dist --tag v0.7.0
+python scripts/release_check.py verify --root . --dist build/dist --tag v0.8.0
 ```
 
 使用 uv 时，构建命令也可写成 `uv build build/public --out-dir build/dist`。默认构建先生成源码包，再从源码包生成 wheel。将核验结果存到产物目录以外。退出 0 时会显示两个文件的 SHA-256。非零退出时停止使用该候选目录，核查清单与源码，用新的空目录重新生成。
@@ -43,7 +43,7 @@ python scripts/release_check.py verify --root . --dist build/dist --tag v0.7.0
 另建 Python 环境，在项目目录之外安装审核过的 wheel 及其依赖。示例假定已将候选 wheel 复制到该空目录，并已激活新环境。离线机器需同时携带对应操作系统和 Python 版本的依赖 wheel。
 
 ```sh
-python -m pip install ./agent_plugin_check-0.7.0-py3-none-any.whl
+python -m pip install ./agent_plugin_check-0.8.0-py3-none-any.whl
 python -m pip check
 python -I -c "import apcheck; print(apcheck.__version__, apcheck.__file__)"
 apcheck --version

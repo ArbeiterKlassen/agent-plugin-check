@@ -37,6 +37,13 @@ jobs:
       - name: Reinstall the verified wheel
         run: python -c "import glob,subprocess,sys; wheel,=glob.glob('dist/*.whl'); subprocess.check_call([sys.executable,'-m','pip','install','--no-deps','--force-reinstall',wheel])"
       - run: python examples/sdk/check.py reports/sdk
+      - name: Discover installed hosts without executing them
+        run: apcheck-hosts --output reports/discover
+      - name: Verify WebUI observations in Edge on synthetic pages
+        if: matrix.os == 'windows-latest' && matrix.python == '3.12'
+        run: |
+          python -m pip install "playwright>=1.49,<2"
+          python tests/browser_hosts.py --channel msedge
       - run: apcheck examples/echo --suite examples/suite.toml --execute -o reports/example
       - name: Confirm installed CLI blocks insufficient host evidence
         run: python examples/check_host_gate.py

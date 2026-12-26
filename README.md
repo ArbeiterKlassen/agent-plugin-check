@@ -1,6 +1,6 @@
-# Agent Plugin Check 0.7.0
+# Agent Plugin Check 0.8.0
 
-[跨宿主自动化](docs/automation.md)提供统一的冷启动与会话回切流程。可先运行浏览器合成演练，再接入可信 UI 控制器做真实宿主验证。
+[宿主回归](docs/hosts.md)可以发现本机安装，按核准的计划在 DSH WebUI 和 Codex app-server 里反复恢复合成长会话。`apcheck-hosts --show-paths` 只检查安装文件。执行结果可在[验收工作台](docs/desktop.md)查看，也可交给 CI 读取 JUnit。要接入自己的 UI 控制器，请看[跨宿主自动化](docs/automation.md)。
 
 [离线手册](docs/index.html) · [验收工作台](docs/desktop.md) · [性能基准](docs/benchmark.md) · [签名验收](docs/attest.md) · [SDK 示例](examples/sdk/README.md)
 

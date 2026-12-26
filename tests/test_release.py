@@ -60,6 +60,13 @@ def repo(tmp_path):
     return root
 
 
+def test_pruning_an_explicit_test_is_a_staging_error(repo, tmp_path):
+    with (repo / "MANIFEST.in").open("a") as out:
+        out.write("\nprune tests\n")
+    result = run(repo, "stage", "--out", tmp_path / "clean", ok=False)
+    assert "prune tests before" in result.stderr
+
+
 def test_export_only_reviewed_files(repo, tmp_path):
     (repo / "archive").mkdir()
     (repo / "archive" / "before.sqlite").write_bytes(b"private")

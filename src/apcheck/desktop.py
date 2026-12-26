@@ -18,6 +18,7 @@ ASSETS = {
     "/": ("desktop.html", "text/html"),
     "/desktop.css": ("desktop.css", "text/css"),
     "/desktop.js": ("desktop.js", "text/javascript"),
+    "/insights.js": ("insights.js", "text/javascript"),
 }
 
 
@@ -62,7 +63,13 @@ def serve(config: Catalog, port: int = 0):
                 return self.send(b"", "text/plain", 409)
             try:
                 result = read_catalog(config, scan=self.path == "/scan")
-                self.send(json.dumps(result, allow_nan=False).encode(), "application/json")
+                # Keep non-ASCII findings compact. Preserve escaped lone surrogates
+                # without turning one unusual file name into a catalog-wide failure.
+                data = json.dumps(result, allow_nan=False, ensure_ascii=False, separators=(",", ":"))
+                self.send(data.encode("utf-8", "backslashreplace"), "application/json")
+            except ConnectionError:
+                # A closed tab may have stopped reading a large history response.
+                return
             except Exception:
                 self.send(b"", "text/plain", 500)
             finally:

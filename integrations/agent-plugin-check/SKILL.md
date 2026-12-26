@@ -3,6 +3,8 @@ name: agent-plugin-check
 description: Run plugin acceptance checks. Use before DSH desktop updates, Electron host maintenance or plugin restarts, and when diagnosing failed launches.
 ---
 
+With 0.8.0+, use `apcheck-hosts --show-paths` for local discovery. Review the trusted installation and plan before execution. Use `--approve <reviewed SHA-256> --output <new directory>` with the same options. Never automatically approve a new digest. Keep local paths private. Read hosts.json and junit.xml, and report skipped hosts. DSH WebUI and Codex app-server drills use isolated synthetic sessions. They do not prove native desktop recovery or plugin compatibility. See docs/hosts.md.
+
 With 0.7.0+, use the SessionDriver and a trusted host port as documented in docs/automation.md. Verify the selected installation and idle state before a restart. Stop on drafts, unexpected sessions or changed history. Keep synthetic browser drills separate from signed host observations.
 
 With 0.6.0+, inspect local rule packs using `apcheck --rules <dir> --list-rules`. For one-time signed acceptance, follow docs/recovery.md with a verifier-controlled ticket, protected key and independent live UI adapter. Never accept plugin-supplied tickets or trust roots. Preserve the receipt. Report any unobserved host as unverified.

@@ -1,12 +1,19 @@
-"use strict";
+import {buildHistory, evidence, incomplete, inspector} from "./insights.js";
 
 const $ = selector => document.querySelector(selector);
 const root = document.documentElement;
-const token = location.hash.slice(1) || sessionStorage.getItem("console-token");
-if (location.hash) {
-  sessionStorage.setItem("console-token", token);
-  history.replaceState(null, "", "/");
+function consumeToken() {
+  const fragment = location.hash.slice(1);
+  if (fragment) history.replaceState(null, "", "/");
+  try {
+    if (fragment) sessionStorage.setItem("console-token", fragment);
+    return fragment || sessionStorage.getItem("console-token");
+  } catch {
+    // A browser that disables tab storage can still use the original launch link.
+    return fragment;
+  }
 }
+const token = consumeToken();
 root.dataset.theme = matchMedia("(prefers-color-scheme:dark)").matches ? "dark" : "light";
 
 let english = !navigator.language.toLowerCase().startsWith("zh");
@@ -18,6 +25,7 @@ const labels = new Map(Object.entries({
   insufficient:["样本不足","Insufficient"], regression:["退化","Regression"], missing:["缺失","Missing"],
   unconfirmed:["未确认","Unconfirmed"], mismatch:["不匹配","Mismatch"], incomplete:["不完整","Incomplete"],
   unsigned:["未验签","Unsigned"], verified:["已验签","Verified"], recorded:["实机","Recorded"],
+  unverified:["未核实","Unverified"],
   simulated:["模拟","Simulated"], manual:["手工","Manual"], none:["无","None"],
   targets:["目标","Targets"], files:["文件","Files"], errors:["错误","Errors"], reviews:["复核","Reviews"],
   blockers:["阻断","Blockers"], ignored:["忽略","Ignored"], planned:["计划","Planned"],
@@ -25,21 +33,41 @@ const labels = new Map(Object.entries({
   retries:["重试","Retries"], recovered:["恢复","Recovered"], evidence:["宿主证据","Host evidence"],
   name:["名称","Name"], target:["插件","Plugin"], version:["版本","Version"], host:["宿主","Host"],
   host_version:["宿主版本","Host version"], source:["来源","Source"], status:["判定","Result"],
-  reason:["说明","Reason"], rule:["规则","Rule"], file:["位置","File"], line:["行","Line"],
+  reason:["说明","Reason"], rule:["规则","Rule"], file:["位置","File"], line:["行号","Line number"],
   severity:["等级","Severity"], message:["说明","Message"], authentication:["验签","Signature"],
   observed_at:["采集时间","Observed"], cycle:["轮次","Round"], probe:["探针","Probe"],
   metric:["指标","Metric"], samples:["样本","Samples"], statistic:["统计量","Statistic"],
   value:["本次","Value"], delta:["变化","Delta"], tolerance:["容差","Tolerance"],
   modified:["修改时间","Modified"], digest:["摘要前缀","Digest"], revision:["构建","Revision"],
   retain:["保留","Retain"], retest:["安排复测","Retest"], hold:["暂缓升级","Hold upgrade"],
-  rollback:["评估回滚","Review rollback"], retire:["计划停用","Plan retirement"]
+  rollback:["评估回滚","Review rollback"], retire:["计划停用","Plan retirement"],
+  hosts:["宿主回归","Hosts"], passed:["通过","Passed"], skipped:["跳过","Skipped"],
+  phase:["阶段","Phase"], scope:["范围","Scope"],
+  cycleProgress:["完成轮数","Completed cycles"],
+  started:["开始时间","Started"], elapsed:["用时 (ms)","Time (ms)"], kind:["类型","Type"],
+  requirement:["要求","Requirement"], prior:["对照记录","Reference"],
+  "web-ui":["浏览器界面","Web UI"], "app-server":["应用服务","App server"],
+  worker:["进程组","Worker"], report:["报告","Report"], matched:["可比性","Included"],
+  any:["全部等级","All levels"], blocking:["阻断","Blocking"], waived:["已豁免","Waived"],
+  blocks:["阻断状态","Blocking"], content:["说明或依据","Message or waiver"],
+  appeared:["仅本次","Selected only"], changed:["有变化","Changed"],
+  absent:["仅对照","Reference only"], same:["两次相同","Unchanged"],
+  live:["临时复查不加入历史。","Temporary scans stay out of history."],
+  truncated:["明细已截断。","Detail limit reached."],
+  partial:["扫描范围不完整。","Incomplete scan scope."],
+  ambiguous:["发现标识缺失或重复。","Missing or duplicate finding ids."],
+  unbound:["增量门禁缺少可核对的基线标识。","Baseline identity unavailable for the new-only gate."],
+  inconsistent:["计数或判定与明细不一致。","Totals or verdict do not match details."],
+  invalid:["检查范围或必要字段不完整。","Incomplete check scope or fields."],
+  identity:["缺版本或产物摘要。","Missing version or digest."],
+  different:["检查范围不同。","Different check scope."]
 }));
 const tr = key => labels.get(key)?.[Number(english)] || key || "—";
 const area = $("#details");
 const plan = new Map();
 const selections = new WeakMap();
 function view(report) {
-  if (!selections.has(report)) selections.set(report,{target:0, references:new Map(), metric:0});
+  if (!selections.has(report)) selections.set(report,{target:0, references:new Map(), filters:new Map(), metric:0});
   return selections.get(report);
 }
 let items = [], kind = "all", selected, warnings = [], updated, failed = false, busy = false;
@@ -55,20 +83,54 @@ function badge(status) {
     ["regression","fail","failed","error","mismatch"].includes(status) ? "bad" : "warn";
   return node("span", tr(status), "badge " + tone);
 }
-function date(item) {
-  return new Date(item.stamp).toLocaleString(english ? "en-GB" : "zh-CN", {hour12:false});
+function date(item, started = false) {
+  return new Date((started && item.started_utc) || item.stamp).toLocaleString(
+    english ? "en-GB" : "zh-CN", {hour12:false, dateStyle:"short", timeStyle:"medium"});
+}
+function place(item) {
+  return "#"+item.slot+" · "+item.source;
 }
 function title(item) {
   if (item.kind === "benchmark") return item.workload + " · " + item.revision;
   if (item.kind === "soak") return item.source.split("/")[0] + " · " + tr("soak");
+  if (item.kind === "hosts") {
+    const hosts = [...new Set(item.runs.map(r=>r.host))].join(" / ");
+    return tr("hosts")+" · "+hosts;
+  }
   const first = item.inventory[0];
-  return first ? first.name + (item.inventory.length > 1 ? "  × " + item.summary.targets :
-    " " + first.version) : item.source;
+  const extra = Number(item.summary.targets) - 1;
+  const suffix = extra > 0 ? t("等 "+(extra+1)+" 项","· "+extra+" more") : "";
+  return first ? [first.name,first.version,suffix].filter(Boolean).join(" ") : item.source;
 }
 function needsReview(item) {
-  return item.status !== "pass" || Number(item.summary.reviews) > 0 || item.truncated ||
-    item.inventory?.some(row => row.errors || row.evidence !== "verified");
+  return !!(item.status !== "pass" || incomplete(item) ||
+    Number(item.summary.reviews) > 0 || item.inventory?.some(r => r.errors || r.evidence !== "verified"));
 }
+function verdict(item) {
+  if (item.status === "pass" && incomplete(item)) {
+    return node("span", t("原判通过 · 需复核","Reported pass · review"), "badge warn");
+  }
+  return badge(item.status);
+}
+function searchable(item) {
+  const previous = searchIndex.get(item);
+  if (previous?.english === english) return previous.text;
+  const tokens = [title(item), place(item), tr(item.kind), item.kind, tr(item.status), item.status,
+    item.version, item.gate, item.revision, item.lane];
+  for (const key of ["inventory","findings","probes","runs","compatibility","comparisons"]) {
+    for (const row of item[key] || []) {
+      for (const [field,value] of Object.entries(row)) {
+        if (typeof value !== "string" || ["content","series","build"].includes(field)) continue;
+        tokens.push(value);
+        if (["status","severity","scope","evidence"].includes(field)) tokens.push(tr(value));
+      }
+    }
+  }
+  const text = tokens.join(" ").toLowerCase();
+  searchIndex.set(item,{english,text});
+  return text;
+}
+const searchIndex = new WeakMap();
 
 const numeric = new Set(["value","baseline","delta","tolerance"]);
 const states = new Set(["status","evidence","authentication","severity"]);
@@ -86,7 +148,8 @@ function table(parent, heading, rows, columns) {
       if (states.has(key)) td.append(badge(value));
       else if (numeric.has(key) && value && Number.isFinite(Number(value)))
         td.textContent = String(Number(Number(value).toPrecision(8)));
-      else td.textContent = key === "source" ? tr(value) : (value === 0 ? 0 : value || "—");
+      else if (key === "source" && ["recorded","manual","simulated","none"].includes(value)) td.textContent = tr(value);
+      else td.textContent = value === 0 ? 0 : value || "—";
     }
   }
   wrap.append(grid);
@@ -128,7 +191,7 @@ $("#export").onclick = () => {
 };
 
 function disposition(parent, row, report) {
-  if (!row.build || report.truncated) {
+  if (!row.build || incomplete(report)) {
     parent.append(node("p", t("需完整报告、版本及产物摘要才能标记。可重新运行 apcheck --fingerprint。",
       "Marking requires a complete report, version and digest. Rerun apcheck --fingerprint."), "dim"));
     return;
@@ -147,61 +210,62 @@ function disposition(parent, row, report) {
   control.dataset.build = row.build;
   control.value = plan.get(row.build)?.action || "";
 }
+function openRun(report,run) {
+  const query = $("#query").value.toLowerCase().trim();
+  if (query && !searchable(report).includes(query)) $("#query").value = "";
+  view(report).driver = report.runs.indexOf(run);
+  selected = report;
+  render();
+  $("#history [aria-pressed=true]").scrollIntoView({block:"nearest"});
+  const driver = area.querySelector(".driver[aria-pressed=true]");
+  driver.focus({preventScroll:true});
+  driver.scrollIntoView({block:"center"});
+}
+const insights = inspector({node,t,tr,badge,table,choice,date,view,place,openRun});
+
 function compareBuild(parent, report, row) {
   parent.replaceChildren();
-  const timeline = [];
-  if (row.series) {
-    for (const other of items) {
-      const match = other.inventory?.find(p => p.series === row.series);
-      if (match) timeline.push({report:other, row:match});
-    }
-  }
-  const header = node("div","","row");
-  header.append(node("strong", row.name + " " + (row.version || "—")), badge(row.evidence));
-  const subtitle = node("p", (row.host || "—") + " · " + (row.artifact_sha256 || t("无摘要","No digest")), "dim digest");
-  parent.append(header, subtitle);
-  const controls = node("div","","controls"), changes = node("div","","changes");
-  parent.append(controls, changes);
-  const alternatives = timeline.filter(x => x.report !== report && !x.report.truncated);
-  if (alternatives.length && !report.truncated) {
-    const options = alternatives.map(({row,report},i) =>
-      [i, [row.version || "—", row.artifact_sha256.slice(0,10), date(report), report.source].join(" · ")]);
-    const baseline = choice(controls, t("对照记录","Reference report"), options, update);
-    baseline.id = "baseline";
-    const references = view(report).references;
-    const previous = references.get(row) ?? alternatives.findIndex(x => x.report.stamp < report.stamp);
-    if (previous >= 0) baseline.selectedIndex = previous;
-    function update() {
-      references.set(row,baseline.selectedIndex);
-      const prior = alternatives[baseline.selectedIndex].row;
-      changes.replaceChildren();
-      for (const key of ["errors","reviews","files"]) {
-        const card = node("div"), current = row[key], old = prior[key];
-        const diff = Number(current) - Number(old);
-        const delta = current === "" || old === "" || !Number.isFinite(diff) ? "—" : (diff > 0 ? "+" : "") + diff;
-        card.append(node("small",tr(key)),node("b",(old === "" ? "—" : old) + " → " + (current === "" ? "—" : current)),
-          node("span",delta, key !== "files" && diff > 0 ? "bad" : "dim"));
-        changes.append(card);
-      }
-    }
-    update();
-  }
-  disposition(controls, row, report);
-  if (row.version && row.build && timeline.some(x =>
-    x.row.version === row.version && x.row.build && x.row.build !== row.build)) {
+  const history = buildHistory(items,report,row);
+  const identity = node("div","","row identity");
+  if (row.artifact_sha256) {
+    const digest = node("details","","digest");
+    digest.append(node("summary","SHA-256 · "+row.artifact_sha256.slice(0,12)+"…"),
+      node("code",row.artifact_sha256,"location"));
+    identity.append(digest);
+  } else identity.append(node("small",t("未绑定产物摘要","No artifact digest")));
+  identity.append(node("span",tr("evidence")+" · "+tr(evidence(report,row)),"evidence"));
+  parent.append(identity);
+  if (history.multiple) {
     parent.append(node("p",t("同一版本出现多个产物摘要。请核对构建来源，逐包复测。",
       "Several builds share this version. Check provenance and retest each digest."),"warn"));
   }
-  parent.append(node("p",t("同来源、同名记录按修改时间排列。比较的是发现数量，检查范围可能不同。证据取自原报告，工作台不重新验签。",
-    "Matched by source and name, ordered by modification time. Counts may reflect different scopes. Signatures are reported, not rechecked."),"dim"));
-  if (timeline.length > 1) {
-    const history = timeline.map(({row,report}) => ({
-      ...row, modified:date(report), digest:row.artifact_sha256.slice(0,12)
-    }));
-    table(parent,t("版本趋势","Version history"),history,["modified","version","digest","errors","reviews","evidence"]);
+  const controls = node("div","","controls"), body = node("div","","comparison");
+  parent.append(controls,body);
+  const references = view(report).references;
+  let previous = null, selectReference;
+  if (history.alternatives.length) {
+    const options = [["",t("不选对照","No reference")]];
+    for (const [i,run] of history.alternatives.entries()) {
+      options.push([i,[run.row.version,run.row.artifact_sha256.slice(0,10),date(run.report),place(run.report)].join(" · ")]);
+    }
+    const input = choice(controls,t("对照记录","Reference report"),options,value=>{
+      previous = value === "" ? null : history.alternatives[Number(value)];
+      references.set(row,previous?.report);
+      insights.comparison(body,report,row,history,previous,selectReference);
+    });
+    input.id = "baseline";
+    selectReference = run => {
+      input.selectedIndex = history.alternatives.indexOf(run) + 1;
+      input.onchange();
+      input.focus({preventScroll:true});
+    };
+    const saved = references.has(row) ? references.get(row) : history.previous?.report;
+    const index = history.alternatives.findIndex(r=>r.report === saved);
+    input.selectedIndex = index + 1;
+    previous = history.alternatives[index] || null;
   }
-  table(parent,t("宿主记录","Host observations"),report.compatibility.filter(r=>r.target===row.name),
-    ["host","host_version","status","authentication","source","observed_at","reason"]);
+  disposition(controls,row,report);
+  insights.comparison(body,report,row,history,previous,selectReference);
 }
 
 function audit(item) {
@@ -220,59 +284,15 @@ function audit(item) {
     panel.append(content);
     area.append(panel);
     compareBuild(content,item,item.inventory[selection.target]);
+    const fold = node("details","","fold");
+    fold.append(node("summary",t("插件清单","Inventory")+" · "+item.inventory.length));
+    const inventory = item.inventory.map(row=>({...row, evidence:evidence(item,row)}));
+    table(fold,t("报告目标","Report targets"),inventory,["name","host","version","files","skipped","errors","reviews","evidence"]);
+    area.append(fold);
+  } else {
+    insights.findings(area,item);
   }
-  table(area,t("插件清单","Inventory"),item.inventory,["name","host","version","files","errors","reviews","evidence"]);
-  table(area,t("报告发现","Report findings"),item.findings,["severity","target","rule","file","line","message","ignored"]);
   table(area,t("探针","Probes"),item.probes,["name","status","reason"]);
-}
-
-function benchmark(item) {
-  area.append(node("p",item.lane + " · " + item.workload,"dim"));
-  table(area,t("性能对照","Performance comparison"),item.comparisons,
-    ["probe","metric","statistic","samples","baseline","value","delta","tolerance","status"]);
-  const comparable = data => data.kind === "benchmark" && data.series === item.series &&
-    ["baseline","pass","regression"].includes(data.status) && !data.truncated;
-  const history = items.filter(comparable);
-  if (!item.series || !comparable(item) || !item.comparisons.length || history.length < 2) {
-    area.append(node("p",t("缺少相同环境和输入下的完整可比记录。","No complete series with the same environment and inputs."),"dim"));
-    return;
-  }
-  const section = node("section","","build"), trend = node("div");
-  section.append(node("h3",t("同环境趋势","Matched runs")));
-  const metric = choice(section, t("选择指标","Metric"), item.comparisons.map((row,i)=>
-    [i, [row.probe,row.metric,row.statistic].join(" · ")]), draw);
-  metric.selectedIndex = view(item).metric;
-  section.append(trend);
-  area.append(section);
-  function draw(index) {
-    view(item).metric = Number(index);
-    const selected = item.comparisons[index];
-    const points = [];
-    for (const run of history) {
-      const entry = run.comparisons.find(r => ["probe","metric","statistic"].every(k => r[k] === selected[k]));
-      if (entry?.value && Number.isFinite(Number(entry.value)) && Number(entry.value) >= 0) {
-        points.push({run,entry});
-      }
-    }
-    trend.replaceChildren();
-    if (points.length < 2) {
-      trend.append(node("p",t("此指标无其他可比记录。","No other runs for this metric."),"dim"));
-      return;
-    }
-    const max = points.reduce((v,p)=>Math.max(v,Number(p.entry.value)),0) || 1;
-    for (const {run,entry} of points) {
-      const line = node("div","","point" + (item === run ? " current" : ""));
-      const bar = node("meter");
-      bar.setAttribute("aria-label",run.revision + " · " + entry.metric);
-      bar.max = max;
-      bar.value = Number(entry.value);
-      line.append(node("strong",run.revision), bar, node("code",entry.value),
-        node("small",date(run)+" · n="+entry.samples));
-      trend.append(line);
-    }
-    trend.append(node("p",t("图示为历史测量值。各批判定使用各自的策略和基线。","Historical values only. Each run used its own policy and baseline."),"dim"));
-  }
-  draw(metric.selectedIndex);
 }
 
 function detail(item) {
@@ -284,31 +304,51 @@ function detail(item) {
     return;
   }
   const header = node("div","","row");
-  header.append(node("h2",title(item)),badge(item.status));
-  area.append(header, node("p",item.source + "  ·  " + date(item) + (item.live ? " · "+t("静态复查","Static scan") : ""),"dim"));
+  header.append(node("h2",title(item)),verdict(item));
+  const folder = item.live ? t("静态复查","Static scan") :
+    t("目录 ","Root ")+item.collection;
+  const stamp = item.started_utc && Number.isFinite(Date.parse(item.started_utc))
+    ? t("开始 ","Started ")+date(item,true) : t("修改 ","Modified ")+date(item);
+  area.append(header, node("p",[folder,place(item),stamp,item.version].filter(Boolean).join(" · "),"dim"));
   if (item.truncated) area.append(node("p",t("明细已截断，完整结果见原始报告。","Details truncated. See the original report."),"warn"));
-  const counts = Object.entries(item.summary).filter(([,v])=>v).map(([k,v])=>tr(k)+" "+v);
-  area.append(node("p", counts.join("　"), "summary"));
+  if (item.duplicate) area.append(node("p",t("同目录有完全相同的副本，历史趋势只计一份。",
+    "Identical copies in this root count only once in trends."),"warn"));
+  const counts = Object.entries(item.summary).filter(([,v])=>v !== "").map(([k,v])=>tr(k)+" "+v);
+  const totals = node("div","","row counts");
+  totals.append(node("p", counts.join("　"), "summary"));
+  if (item.kind === "audit" && (item.inventory.length || item.findings.length)) {
+    const jump = node("button",t("定位问题 ↓","Findings ↓"),"link-button");
+    jump.onclick = () => {
+      const section = area.querySelector(".findings");
+      (section.querySelector("#issue-query") || section).focus({preventScroll:true});
+      section.scrollIntoView({block:"start"});
+    };
+    totals.append(jump);
+  }
+  area.append(totals);
   if (item.kind === "audit") audit(item);
-  else if (item.kind === "benchmark") benchmark(item);
-  else table(area,t("运行明细","Runs"),item.runs,["cycle","name","kind","status","reason"]);
+  else if (item.kind === "benchmark") insights.benchmark(area,item,items);
+  else if (item.kind === "hosts") insights.hosts(area,item,items);
+  else insights.soak(area,item,items);
 }
 function render() {
   const query = $("#query").value.toLowerCase().trim();
   const shown = items.filter(r => (kind === "all" || kind === r.kind) &&
     (!$("#attention").checked || needsReview(r)) &&
-    (!query || JSON.stringify(r).toLowerCase().includes(query)));
+    (!query || searchable(r).includes(query)));
   if (!shown.includes(selected)) selected = shown[0];
   $("#count").textContent = shown.length + " / " + items.length;
   $("#history").replaceChildren(...shown.map(item=>{
     const button = node("button"), line = node("div","","row");
     button.setAttribute("aria-pressed", String(item===selected));
-    line.append(node("small",tr(item.kind)),badge(item.status));
+    line.append(node("small","#"+item.slot+"  ·  "+tr(item.kind)),verdict(item));
     button.append(line,node("strong",title(item)),node("small",date(item)));
+    button.title = place(item);
     button.onclick = ()=>{
       selected = item;
       for (const b of $("#history").children) b.setAttribute("aria-pressed", String(b===button));
       detail(item);
+      if (matchMedia("(max-width:780px)").matches) area.scrollIntoView({block:"start"});
     };
     return button;
   }));
@@ -337,9 +377,9 @@ function translate() {
   $("#metrics").setAttribute("aria-label",t("当前目录统计","Catalog overview"));
   $("#theme").setAttribute("aria-label",t("切换明暗主题","Toggle theme"));
   $("#query").setAttribute("aria-label",t("搜索","Search"));
-  $("#query").placeholder = t("查插件、版本或报告","Plugin, version or report");
-  const names = new Set(items.flatMap(r=>r.inventory?.map(p=>p.series || p.name) || []));
-  const metrics = [[t("报告总数","Reports"),items.length],[t("插件","Plugins"),names.size],
+  $("#query").placeholder = t("插件、版本、规则或宿主","Plugin, version, rule or host");
+  const names = new Set(items.flatMap(r=>r.inventory?.map(p=>r.collection+"/"+(p.series || p.name)) || []));
+  const metrics = [[t("报告总数","Reports"),items.length],[t("插件分组","Plugin groups"),names.size],
     [t("需关注的报告","Needs attention"),items.filter(needsReview).length,"warn"],
     [t("性能退化报告","Regressions"),items.filter(r=>r.kind==="benchmark" && r.status==="regression").length,"bad"]];
   $("#metrics").replaceChildren(...metrics.map(([label,value,tone])=>{
@@ -350,7 +390,14 @@ function translate() {
   $("#sync").textContent = busy ? t("正在读取…","Loading…") : failed ?
     t("读取失败，请重新打开启动链接","Could not load reports. Reopen the launch link.") :
     t("更新于 ","Updated ") + updated?.toLocaleTimeString(root.lang);
-  $("#warnings").replaceChildren(...warnings.map(w=>node("p",showWarning(w))));
+  const warningBox = $("#warnings");
+  warningBox.replaceChildren();
+  if (warnings.length) {
+    const group = node("details");
+    group.append(node("summary",t("目录读取提示","Catalog notices")+" · "+warnings.length));
+    for (const text of warnings) group.append(node("p",showWarning(text)));
+    warningBox.append(group);
+  }
   renderPlan();
   render();
 }
@@ -359,10 +406,25 @@ async function load(path) {
   $("#sync").textContent = t("正在读取…","Loading…");
   $("#refresh").disabled = $("#scan").disabled = true;
   try {
+    if (!token) throw new Error();
     const res = await fetch(path,{method:"POST",headers:{Authorization:"Bearer "+token}});
     if (!res.ok) throw new Error();
     const data = await res.json();
     items = data.items;
+    items.forEach((item,i)=>{item.slot = i+1;});
+    const scan = path === "/scan" && items.find(item=>item.live);
+    if (scan) {
+      // Scans are temporary. Keep the requested result visible even when the
+      // previous history query or report category would have hidden it.
+      selected = scan;
+      $("#query").value = "";
+      $("#attention").checked = false;
+      selectKind("all");
+    } else if (selected) {
+      const same = items.filter(r => r.collection === selected.collection && r.kind === selected.kind &&
+        r.source === selected.source && r.stamp === selected.stamp && r.live === selected.live);
+      selected = same.length === 1 ? same[0] : null;
+    }
     warnings = data.warnings;
     $("#scan").hidden = !data.plugins.length;
     $("#scan").title = data.plugins.join(" · ");
@@ -372,6 +434,7 @@ async function load(path) {
     failed = true;
     items = [];
     warnings = [];
+    $("#scan").hidden = true;
   } finally {
     busy = false;
     $("#refresh").disabled = $("#scan").disabled = false;
@@ -383,9 +446,12 @@ $("#refresh").onclick = () => load("/catalog");
 $("#scan").onclick = () => load("/scan");
 $("#theme").onclick = () => {root.dataset.theme = root.dataset.theme==="light" ? "dark" : "light";};
 $("#query").oninput = $("#attention").onchange = render;
+function selectKind(next) {
+  kind = next;
+  for (const b of document.querySelectorAll("nav button")) b.setAttribute("aria-pressed",String(b.dataset.kind === next));
+}
 for (const tab of document.querySelectorAll("nav button")) tab.onclick = ()=>{
-  kind = tab.dataset.kind;
-  for (const b of document.querySelectorAll("nav button")) b.setAttribute("aria-pressed",String(tab===b));
+  selectKind(tab.dataset.kind);
   render();
 };
 load("/catalog");

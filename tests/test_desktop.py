@@ -1,9 +1,12 @@
 import json
+import os
 import threading
 from http.client import HTTPConnection
+from types import SimpleNamespace
 
 import pytest
 
+from apcheck import catalog
 from apcheck.catalog import Catalog, read_catalog, summary
 from apcheck.desktop import LocalSession, main, serve
 
@@ -94,7 +97,7 @@ def test_server(tmp_path):
             with_connection.close()
 
     try:
-        for path in ("/", "/desktop.css", "/desktop.js"):
+        for path in ("/", "/desktop.css", "/desktop.js", "/insights.js"):
             code, body = request(path)
             assert code == 200 and token.encode() not in body
         assert request("/../report.json")[0] == 404
@@ -105,6 +108,13 @@ def test_server(tmp_path):
             assert request(path, "POST", **dict(auth, Origin="null"))[0] == 403
             assert request(path, "POST", **dict(auth, Authorization="Bearer invalid"))[0] == 403
             assert json.loads(request(path, "POST", **auth)[1])["items"] == []
+        # A non-ASCII label and a surrogate from a legacy file name can coexist.
+        original = "诊断记录\udcfe"
+        data = dict(report(), findings=[dict(message=original)])
+        (tmp_path / "report.json").write_text(json.dumps(data), encoding="utf-8")
+        status, body = request("/catalog", "POST", **auth)
+        assert status == 200 and "诊断记录".encode() in body
+        assert json.loads(body)["items"][0]["findings"][0]["message"] == original
     finally:
         server.shutdown()
         thread.join()
@@ -147,6 +157,47 @@ def test_reject_linked_reports(tmp_path):
     except OSError:
         pytest.skip("hard links unavailable")
     assert read_catalog(Catalog((tmp_path,)))["items"] == []
+
+
+@pytest.mark.parametrize("event", ["replace", "retime"])
+def test_changed_during_open_or_read_never_forms_a_history_point(tmp_path, monkeypatch, event):
+    source = tmp_path / "report.json"
+    source.write_text(json.dumps(report()))
+    other = tmp_path / "other.bin"
+    other.write_text("changed")
+    calls = 0
+
+    def changed(fd):
+        nonlocal calls
+        calls += 1
+        if event == "replace":
+            return other.stat()
+        info = os.fstat(fd)
+        if calls == 1:
+            return info
+        return SimpleNamespace(st_size=info.st_size, st_mtime_ns=info.st_mtime_ns + 1)
+
+    # Stub only the reader to avoid mutating another test's file descriptors.
+    monkeypatch.setattr(catalog, "os", SimpleNamespace(scandir=os.scandir, path=os.path, fstat=changed))
+    result = read_catalog(Catalog((tmp_path,)))
+    assert not result["items"] and len(result["warnings"]) == 1
+    assert str(tmp_path) not in result["warnings"][0]
+
+
+def test_missing_roots_do_not_leak_their_ancestors(tmp_path):
+    missing = tmp_path / "missing"
+    result = read_catalog(Catalog((missing,), plugins=(missing,)), scan=True)
+    assert not result["items"] and len(result["warnings"]) == 2
+    assert str(tmp_path) not in json.dumps(result, ensure_ascii=False)
+
+
+def test_read_budget_is_inclusive(tmp_path):
+    source = tmp_path / "report.json"
+    payload = json.dumps(report()).encode()
+    source.write_bytes(payload)
+    assert len(read_catalog(Catalog((tmp_path,), max_bytes=len(payload)))["items"]) == 1
+    blocked = read_catalog(Catalog((tmp_path,), max_bytes=len(payload) - 1))
+    assert not blocked["items"] and len(blocked["warnings"]) == 1
 
 
 def test_scan_never_persists(tmp_path):

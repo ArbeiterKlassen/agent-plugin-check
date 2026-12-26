@@ -96,7 +96,7 @@
 <main>
   <section class="hero" aria-labelledby="title">
     <div>
-      <small class="kicker">使用手册　/　v0.7.0</small>
+      <small class="kicker">使用手册　/　v0.8.0</small>
       <h1 id="title">插件升级前，<br>先做一次本地检查。</h1>
       <p>从静态扫描开始，检查插件入口、技能说明和脚本。打开本地报告，按风险决定是否继续做性能测试和宿主验收。</p>
     </div>
@@ -153,6 +153,9 @@ apcheck-desktop --reports reports</code></pre>
   <section class="topic">
     <h2><span class="n">03</span>宿主与证据</h2>
     <div>
+      <a class="item" href="hosts.md" data-keywords="apcheck-hosts 自动发现 DSH WebUI Codex app-server JUnit">
+        <strong>宿主回归</strong><span class="desc">核对安装路径，冷启真实宿主组件，在临时配置里复查合成长会话。</span>
+      </a>
       <a class="item" href="compatibility.md" data-keywords="--require-host --host-evidence apcheck.collector Codex DSH">
         <strong>兼容矩阵</strong><span class="desc">采集冷启动、历史恢复、会话回切和可编辑输入的实机记录。</span>
       </a>

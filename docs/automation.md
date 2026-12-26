@@ -2,16 +2,9 @@
 
 ## 先试真实 WebUI
 
-DSH 的 Windows 桌面安装包包含 WebUI 服务。示例按 0.3.0-rc.3 中文界面编写，需要已安装的 Edge、支持 zstd 的 Node（本地测试用 23.10）和 Python Playwright。从下载的源码根目录运行。
+按[宿主回归](hosts.md)检查本机 DSH 桌面包和 Edge，再执行两次冷启动与长短会话回切。Windows 版用安装包自带的运行时生成临时历史。回归结果会注明测试覆盖的界面和协议。
 
-```powershell
-python -m pip install playwright
-python examples/drivers/dsh_web.py --install "$env:LOCALAPPDATA/Programs/DeepSeek Harness"
-```
-
-脚本只适合受信任的本机安装包。每次运行使用全新的临时 DSH_HOME 和工作区，调用宿主自己的格式目录和日志校验器。v4 压缩日志的首帧必须只有一行会话头。脚本读入本地临时登录地址，只在回环地址启动服务，浏览器使用空白临时配置。不要把登录地址写进命令行、截图或报告。浏览器限制外站页面请求，宿主进程本身仍继承本机网络权限。
-
-同一份临时数据连续启动两次。每次打开 128 轮会话，切到 3 轮，切回原会话并刷新。核对侧栏、ID、轮数、末条回复和可编辑的空输入框。脚本不发送对话。选择器、欢迎层或布局随版本变化时，先确认具体失败步骤。用临时数据验证的范围仅含 WebUI 恢复路径，未覆盖用户的桌面配置、插件注册或 Electron 启动器。
+兼容入口 `python examples/drivers/dsh_web.py --install "$env:LOCALAPPDATA/Programs/DeepSeek Harness" --show-paths` 默认只列计划。需要执行时原样追加 `--approve <已核对的计划摘要> --output <新目录>`。如需指定浏览器路径或修改预算，请改用 `apcheck-hosts --config`。
 
 ## 接入其他宿主
 
