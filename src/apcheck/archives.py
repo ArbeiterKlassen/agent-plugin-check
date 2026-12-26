@@ -6,15 +6,17 @@ import stat
 import tarfile
 import tempfile
 import zipfile
+from functools import partial
 from pathlib import Path
 
 from .artifact import inspect_tree
 from .checks import scan_target
 
 
-def scan_package(path, policy, report, *, fingerprint=False):
+def scan_package(path, policy, report, *, fingerprint=False, rules=None):
+    scan = partial(scan_target, rules=rules) if rules else scan_target
     if not path.is_file() or not path.name.lower().endswith((".tgz", ".tar.gz", ".zip")):
-        return inspect_tree(path, policy, report, scan_target, fingerprint)
+        return inspect_tree(path, policy, report, scan, fingerprint)
     seen: set[str] = set()
     total = 0
     with tempfile.TemporaryDirectory(prefix="apcheck-") as work:
@@ -80,4 +82,4 @@ def scan_package(path, policy, report, *, fingerprint=False):
             and children[0].name not in (".codex-plugin", "lib", "src", "dist", "skills")
         ):
             root = children[0]
-        return inspect_tree(root, policy, report, scan_target, fingerprint)
+        return inspect_tree(root, policy, report, scan, fingerprint)

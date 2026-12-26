@@ -22,8 +22,15 @@ METADATA = (
 )
 HOLDOUT = "tests/fixtures/retrieval_holdout.json"
 REPO_ONLY = (".gitignore", ".github/workflows/check.yml")
-PUBLIC = ("README.md", "LICENSE", "scripts/release_check.py", "docs/index.html", "docs/guide.md")
-MEMORY = (*PUBLIC, MODULE, "run.py", "tests/test_example.py", HOLDOUT)
+PUBLIC = (
+    "README.md",
+    "LICENSE",
+    "scripts/release_check.py",
+    "docs/index.html",
+    "docs/guide.md",
+)
+GROUNDING = "tests/fixtures/grounding_holdout.json"
+MEMORY = (*PUBLIC, MODULE, "run.py", "tests/test_example.py", HOLDOUT, GROUNDING)
 
 
 def run(root, *args, ok=True):
@@ -108,7 +115,7 @@ def test_holdout_only_allowed_for_memory(repo, tmp_path):
     run(repo, "stage", "--out", tmp_path / "invalid", ok=False)
 
 
-@pytest.mark.parametrize("required", ["README.md", "LICENSE", "docs/index.html", HOLDOUT])
+@pytest.mark.parametrize("required", ["README.md", "LICENSE", "docs/index.html", HOLDOUT, GROUNDING])
 def test_required_in_manifest(repo, tmp_path, required):
     manifest = repo / "MANIFEST.in"
     manifest.write_text(manifest.read_text().replace(required, ""))

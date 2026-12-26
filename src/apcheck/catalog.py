@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from .core import Target, assess
+from .lifecycle import audit_builds, benchmark_series
 
 
 @dataclass(frozen=True)
@@ -73,14 +74,16 @@ def summary(data, source, stamp, limit):
         kind = "audit"
         groups = {
             "inventory": "name host version files bytes artifact_sha256",
-            "compatibility": "target host host_version plugin_version status authentication reason",
+            "compatibility": (
+                "target host host_version plugin_version status authentication source observed_at reason"
+            ),
             "findings": "target severity rule file line message ignored",
             "probes": "name kind reason",
         }
         totals = "targets files errors reviews blockers ignored"
     elif schema == "apcheck.benchmark/1":
         kind = "benchmark"
-        groups = {"comparisons": "probe metric statistic value baseline delta tolerance status"}
+        groups = {"comparisons": "probe metric statistic samples value baseline delta tolerance status"}
         totals = "planned completed probes regressions insufficient"
     elif schema == "apcheck.soak/1":
         kind = "soak"
@@ -94,7 +97,7 @@ def summary(data, source, stamp, limit):
         stamp=stamp,
         truncated=False,
         summary=project(data["summary"], totals),
-        **project(data, "status revision lane workload started_utc version"),
+        **project(data, "status revision lane workload started_utc version gate"),
     )
     if not result["status"]:
         raise ValueError("missing status")
@@ -105,6 +108,10 @@ def summary(data, source, stamp, limit):
         if key in ("runs", "probes"):
             for item, raw in zip(result[key], rows):
                 item["status"] = "pass" if raw.get("passed") is True else "unconfirmed"
+    if kind == "audit":
+        audit_builds(data, result)
+    if kind == "benchmark":
+        result["series"] = benchmark_series(data)
     return result
 
 
@@ -156,11 +163,18 @@ def read_catalog(config: Catalog, *, scan=False):
     for path in ordered[: config.max_reports]:
         source = f"{path.parent.name}/{path.name}"
         try:
-            if linked(path.lstat()) or not any(
-                path.resolve().is_relative_to(root) for root in config.reports
+            info = path.lstat()
+            if (
+                linked(info)
+                or not stat.S_ISREG(info.st_mode)
+                or info.st_nlink != 1
+                or not any(path.resolve().is_relative_to(root) for root in config.reports)
             ):
                 raise ValueError("redirected report")
             with path.open("rb") as stream:
+                opened = os.fstat(stream.fileno())
+                if not os.path.samestat(info, opened) or opened.st_nlink != 1:
+                    raise ValueError("changed report")
                 payload = stream.read(config.max_bytes + 1)
             if len(payload) > config.max_bytes:
                 raise ValueError("report exceeds configured budget")
@@ -178,11 +192,12 @@ def read_catalog(config: Catalog, *, scan=False):
                     0,
                     summary(
                         report,
-                        f"{folder.name} · 静态复查",
+                        folder.name,
                         datetime.now(timezone.utc).isoformat(),
                         config.detail_limit,
                     ),
                 )
+                items[0]["live"] = True
             except (OSError, ValueError, RecursionError, TypeError, OverflowError):
                 warnings.append(f"无法复查 · {folder.name}")
     return {"items": items, "warnings": warnings, "plugins": [p.name for p in config.plugins]}

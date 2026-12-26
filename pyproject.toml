@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-plugin-check"
-version = "0.5.1"
+version = "0.6.0"
 description = "Local acceptance checks for agent plugins, skills and stdio MCP servers"
 readme = "README.md"
 license = "LicenseRef-MITNC-1.1"
@@ -26,6 +26,9 @@ tokens = ["tiktoken>=0.8"]
 apcheck = "apcheck.cli:main"
 apcheck-report = "apcheck.reader:main"
 apcheck-desktop = "apcheck.desktop:main"
+
+[project.gui-scripts]
+apcheck-workbench = "apcheck.desktop:launch"
 
 [tool.setuptools.packages.find]
 where = ["src"]

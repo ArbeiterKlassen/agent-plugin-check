@@ -11,6 +11,7 @@ from typing import Any
 from .archives import scan_package
 from .electron import check_entry
 from .maintenance import check_log
+from .rules import BUDGETS, RuleSet
 from .scheduler import check_tasks
 
 
@@ -90,9 +91,9 @@ def policy_file(path):
     if not path:
         return {}
     policy = tomllib.loads(Path(path).read_text("utf-8-sig"))
-    if policy.keys() - {"ignore", "file_bytes", "max_files"}:
+    if policy.keys() - {"ignore", "file_bytes", "max_files", *BUDGETS}:
         raise ValueError("unknown policy setting")
-    for k in ("file_bytes", "max_files"):
+    for k in ("file_bytes", "max_files", *BUDGETS):
         if k in policy and (type(policy[k]) is not int or policy[k] < 1):
             raise ValueError("invalid budget")
     for i in policy.get("ignore", []):
@@ -115,7 +116,15 @@ def previous(path):
 
 
 def assess(
-    targets, *, policy=None, baseline=None, gate="error", probes=(), fingerprint=False, compatibility=None
+    targets,
+    *,
+    policy=None,
+    baseline=None,
+    gate="error",
+    probes=(),
+    fingerprint=False,
+    compatibility=None,
+    rules: RuleSet | None = None,
 ):
     """Scan explicit targets, compare against a prior report and evaluate the gate."""
     return _assess(
@@ -126,6 +135,7 @@ def assess(
         probes=probes,
         fingerprint=fingerprint,
         compatibility=compatibility,
+        rules=rules,
     )
 
 
@@ -141,11 +151,21 @@ def _assess(
     tasks=None,
     fingerprint=False,
     compatibility=None,
+    rules: RuleSet | None = None,
 ):
     if gate not in ("error", "review", "new"):
         raise ValueError("unknown gate")
     if gate == "new" and baseline is None:
         raise ValueError("new requires a baseline")
+    if rules is not None and not isinstance(rules, RuleSet):
+        raise ValueError("rules must be a RuleSet")
+    if baseline and "custom_rules" in baseline:
+        old = baseline["custom_rules"]
+        if not isinstance(old, dict) or old.get("schema") != 1 or not isinstance(old.get("rules"), list):
+            raise ValueError("invalid custom rule baseline")
+        known = {r.id for r in rules.rules} if rules else set()
+        if any(not isinstance(row, dict) or row.get("id") not in known for row in old["rules"]):
+            raise ValueError("baseline rules missing: supply the original pack or start a fresh baseline")
     policy = policy or {}
     prior = {r["id"]: r for r in (baseline or {}).get("findings", []) if not r.get("ignored")}
     results: list[dict[str, Any]] = []
@@ -191,6 +211,7 @@ def _assess(
         task_inventory.pop("skills")
         inventory.append(dict(name=group, host="scheduler", **task_inventory))
 
+    scanned = False
     for target in targets:
         name = target.host + "/" + (target.name or target.path.resolve().name)
         if name in names:
@@ -210,16 +231,20 @@ def _assess(
         elif target.host == "update-log":
             inv = check_log(target.path, report)
         else:
+            scanned = True
             inv = scan_package(
                 target.path,
                 policy,
                 report,
+                rules=rules,
                 fingerprint=fingerprint
                 or (compatibility is not None and not target.host.endswith("-skills")),
             )
         for tag, h, file in inv.pop("skills"):
             skills.setdefault((target.host, tag), []).append((name, h, file))
         inventory.append(dict(name=name, host=target.host, **inv))
+    if rules and not scanned:
+        raise ValueError("custom rules require plugin or skill targets")
     for (host, tag), matches in skills.items():
         if len({x[1] for x in matches}) > 1 and host != "codex-cache":
             for name, _, file in matches:
@@ -265,6 +290,7 @@ def _assess(
     gone = sorted(set(prior) - {r["id"] for r in results})
     return dict(
         schema=1,
+        **({"custom_rules": rules.describe()} if rules else {}),
         gate=gate,
         status=status,
         inventory=inventory,

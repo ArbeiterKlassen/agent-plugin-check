@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from dataclasses import replace
 from pathlib import Path
@@ -10,12 +11,14 @@ from .compatibility import Compatibility
 from .core import Target, _assess, discover, policy_file, previous
 from .maintenance import Refused, admission, state_dir
 from .reports import write_reports
+from .rules import RuleSet
 from .runners import load_suite, run_one
 from .scheduler import snapshot
 from .version import VERSION
 
 
 def evaluate(a, targets, policy, prior):
+    rules = RuleSet.load(a.rules) if a.rules else None
     trust = policy_for(a.trusted_key, a.evidence_context, a.host_sha256)
     if a.trusted_key:
         key = a.trusted_key.resolve(strict=True)
@@ -82,6 +85,7 @@ def evaluate(a, targets, policy, prior):
             tasks=snapshot() if a.dsh_tasks else None,
             fingerprint=a.fingerprint,
             compatibility=compatibility,
+            rules=rules,
         )
         result["skipped_probes"] = names[len(runs) :]
         return result
@@ -155,9 +159,27 @@ def main(argv=None):
     p.add_argument("--min-recorded-turns", type=int, help="independent minimum length for captured history")
     add_arguments(p, signing=False)
     p.add_argument("--policy", type=Path)
+    p.add_argument(
+        "--rules",
+        action="append",
+        type=Path,
+        default=[],
+        help="local TOML rule file or directory; repeatable",
+    )
+    p.add_argument(
+        "--list-rules", action="store_true", help="validate and list custom rules without scanning"
+    )
     p.add_argument("-o", "--out", type=Path, default=Path("reports"))
     a = p.parse_args(argv)
     try:
+        if a.list_rules:
+            defaults = vars(p.parse_args([]))
+            if not a.rules or any(
+                v != defaults[k] for k, v in vars(a).items() if k not in ("rules", "list_rules")
+            ):
+                raise ValueError("--list-rules accepts only --rules inputs")
+            print(json.dumps(RuleSet.load(a.rules).describe(), indent=2))
+            return 0
         if a.execute and not a.suite:
             raise ValueError("--execute requires --suite")
         if a.gate == "new" and not a.baseline:

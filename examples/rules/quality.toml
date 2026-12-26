@@ -1,0 +1,27 @@
+# Copy this directory outside the plugin. Only explicitly passed TOML files are loaded.
+schema = 1
+
+[[rules]]
+id = "LOCAL.STDIO_FLUSH"
+scope = "python"
+severity = "review"
+check = "require"
+value = "flush=True"
+message = "For stdio fixtures, check that each response is flushed before the next request."
+
+[[rules]]
+id = "LOCAL.SKILL_SIZE"
+scope = "skill"
+severity = "review"
+check = "max_bytes"
+value = 16384
+message = "Review the instruction budget and move optional detail into supporting files."
+
+[[rules]]
+id = "LOCAL.SYNC_WRITE"
+scope = "javascript"
+under = "src/"
+severity = "review"
+check = "forbid"
+value = "writeFileSync("
+message = "Check whether synchronous writes block the interactive path."

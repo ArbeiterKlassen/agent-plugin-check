@@ -5,7 +5,7 @@ from http.client import HTTPConnection
 import pytest
 
 from apcheck.catalog import Catalog, read_catalog, summary
-from apcheck.desktop import main, serve
+from apcheck.desktop import LocalSession, main, serve
 
 
 def report():
@@ -114,3 +114,46 @@ def test_server(tmp_path):
 def test_empty():
     with pytest.raises(SystemExit):
         main([])
+
+
+def test_gui_session_reopens_on_fresh_token(tmp_path):
+    session = LocalSession()
+    session.close()
+    urls = []
+    for _ in range(2):
+        try:
+            session.start(Catalog((tmp_path,)))
+            urls.append(session.url)
+            assert session.server and session.thread and session.thread.is_alive()
+            with pytest.raises(RuntimeError):
+                session.start(Catalog((tmp_path,)))
+            conn = HTTPConnection(*session.server.server_address, timeout=4)
+            try:
+                conn.request("GET", "/")
+                assert conn.getresponse().status == 200
+            finally:
+                conn.close()
+        finally:
+            session.close()
+        assert not session.url and not session.thread and not session.server
+    assert urls[0].split("#")[1] != urls[1].split("#")[1]
+
+
+def test_reject_linked_reports(tmp_path):
+    file = tmp_path / "report.json"
+    file.write_text(json.dumps(report()))
+    try:
+        (tmp_path / "second-copy").hardlink_to(file)
+    except OSError:
+        pytest.skip("hard links unavailable")
+    assert read_catalog(Catalog((tmp_path,)))["items"] == []
+
+
+def test_scan_never_persists(tmp_path):
+    folder = tmp_path / "demo"
+    folder.mkdir()
+    (folder / "package.json").write_text('{"name":"demo","version":"1.0.0"}')
+    catalog = Catalog.load(None, [tmp_path], [folder])
+    assert read_catalog(catalog, scan=True)["items"][0]["live"] is True
+    assert read_catalog(catalog)["items"] == []
+    assert not (tmp_path / "report.json").exists()

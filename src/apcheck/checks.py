@@ -15,6 +15,8 @@ import tree_sitter_javascript as js
 import yaml
 from tree_sitter import Language, Parser, Query, QueryCursor
 
+from .rules import RuleScanner, RuleSet
+
 LANG = Language(js.language())
 QUERY = Query(
     LANG,
@@ -46,6 +48,19 @@ SKIP = {
     "examples",
 }
 JS = {".js", ".mjs", ".cjs", ".jsx"}
+MANIFESTS = {"package.json", "dsh-plugin.json", ".codex-plugin/plugin.json", ".mcp.json"}
+
+
+def _scope(file: str, path: Path) -> str | None:
+    if file in MANIFESTS:
+        return "manifest"
+    if path.name == "SKILL.md":
+        return "skill"
+    if path.suffix == ".py":
+        return "python"
+    if path.suffix in JS:
+        return "javascript"
+    return None
 
 
 def linked(p):
@@ -79,10 +94,13 @@ def check_skill(body, file, report, info):
     info["skills"].append((front["name"], hashlib.sha256(body.encode()).hexdigest(), file))
 
 
-def scan_target(path, policy, report):
+def scan_target(path, policy, report, *, rules: RuleSet | None = None):
     root = Path(path).expanduser().resolve()
     signals: Counter[str] = Counter()
     info: dict = {"files": 0, "skipped": 0, "bytes": 0, "signals": signals, "skills": [], "version": ""}
+    custom = RuleScanner(rules, policy, report) if rules else None
+    if custom:
+        info["rule_stats"] = custom.stats
     if not root.is_dir():
         report("SCOPE.ROOT", "error", "", 1, "检查目录不存在。")
         return info
@@ -235,13 +253,8 @@ def scan_target(path, policy, report):
         for f in sorted(fs):
             p = base / f
             file = p.relative_to(root).as_posix()
-            is_manifest = file in (
-                "package.json",
-                "dsh-plugin.json",
-                ".codex-plugin/plugin.json",
-                ".mcp.json",
-            )
-            if not is_manifest and f != "SKILL.md" and p.suffix not in JS | {".py"}:
+            scope = _scope(file, p)
+            if scope is None:
                 continue
             if info["files"] + info["skipped"] >= max_files:
                 report("SCOPE.LIMIT", "error", "", 1, "超出文件数预算，扫描未完成。")
@@ -249,9 +262,10 @@ def scan_target(path, policy, report):
             try:
                 if linked(p) or not p.is_file() or p.stat().st_size > max_bytes:
                     info["skipped"] += 1
+                    required = scope in ("manifest", "skill") or (custom and custom.selected(scope, file))
                     report(
                         "SCOPE.SKIP",
-                        "error" if is_manifest or f == "SKILL.md" else "review",
+                        "error" if required else "review",
                         file,
                         1,
                         "文件超限、链接或特殊文件，未扫描。",
@@ -264,11 +278,13 @@ def scan_target(path, policy, report):
                 body = data.decode("utf-8-sig")
                 info["files"] += 1
                 info["bytes"] += len(data)
-                if is_manifest:
+                if custom:
+                    custom.inspect(scope, file, body, len(data))
+                if scope == "manifest":
                     package(body, file)
-                elif f == "SKILL.md":
+                elif scope == "skill":
                     check_skill(body, file, report, info)
-                elif p.suffix == ".py":
+                elif scope == "python":
                     try:
                         ast.parse(body)
                     except SyntaxError as exc:

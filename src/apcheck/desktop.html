@@ -7,24 +7,30 @@
 <script src="/desktop.js" defer></script>
 <header>
   <div class="brand"><svg viewBox="0 0 32 32" width="31" height="31" aria-hidden="true"><path d="M2 25 14 4h5l11 21h-6L16 11 8 25Z" fill="currentColor"/><circle cx="16" cy="23" r="3" fill="currentColor"/></svg>Agent Plugin Check</div>
-  <span class="local">本机工作台</span>
+  <span class="local" data-en="Local workbench">本机工作台</span>
+  <button id="language" lang="en">English</button>
   <button id="theme" aria-label="切换明暗主题">◐</button>
-  <button id="refresh">刷新</button><button id="scan" hidden>静态复查</button>
+  <button id="refresh" data-en="Refresh">刷新</button><button id="scan" data-en="Static scan" hidden>静态复查</button>
 </header>
 <main>
-  <div class="eyebrow">PLUGIN QUALITY / LOCAL</div>
-  <div class="title"><h1>验收记录</h1><span id="sync" role="status">正在读取</span></div>
+  <div class="title"><h1 data-en="Acceptance history">验收记录</h1><span id="sync" role="status">正在读取</span></div>
   <div id="warnings" role="alert"></div>
   <section id="metrics" aria-label="当前目录统计"></section>
+  <details id="plan">
+    <summary><span data-en="Build decisions">版本处置清单</span> <b id="pending">0</b></summary>
+    <p class="dim" data-en="These are notes for this tab only. Reloading clears them. No plugin or report is changed. Export contains names, versions and hashes.">标记只保留在当前页面，重载网页后清空。不会改动插件或报告。导出文件含插件名、版本及摘要。</p>
+    <div id="queue"></div>
+    <button id="export" data-en="Export JSON" disabled>导出 JSON</button>
+  </details>
   <div id="tools">
     <nav aria-label="报告类型"><button data-kind="all" aria-pressed="true">全部</button><button data-kind="audit">插件</button><button data-kind="soak">稳定性</button><button data-kind="benchmark">性能</button></nav>
     <input id="query" type="search" aria-label="搜索" placeholder="查插件、版本或报告">
-    <label><input id="attention" type="checkbox"> 仅需关注</label>
+    <label><input id="attention" type="checkbox"> <span data-en="Needs attention">仅需关注</span></label>
   </div>
   <div class="workspace">
-    <aside><div class="rail">报告历史 <span id="count"></span></div><div id="history"></div></aside>
+    <aside><div class="rail"><span data-en="Reports">报告历史</span><span id="count"></span></div><div id="history"></div></aside>
     <article id="details" aria-live="polite"></article>
   </div>
-  <footer>仅读取本机报告。时间按文件修改时间排列，签名状态取自当时的验收记录。静态复查不会启动插件。</footer>
+  <footer data-en="Sorted by file modification time. Signature status comes from each report. A static scan never starts the plugin.">按文件修改时间排列。签名状态取自当时的验收记录。静态复查不会启动插件。</footer>
 </main>
 </html>

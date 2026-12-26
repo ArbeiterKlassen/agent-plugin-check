@@ -1,4 +1,4 @@
-# Agent Plugin Check 0.5.1
+# Agent Plugin Check 0.6.0
 
 [离线手册](docs/index.html) · [验收工作台](docs/desktop.md) · [性能基准](docs/benchmark.md) · [签名验收](docs/attest.md) · [SDK 示例](examples/sdk/README.md)
 
@@ -7,6 +7,8 @@ Local acceptance testing for agent plugins, skills and stdio MCP servers. Python
 插件升级前后，可以用同一批样本检查安装包、技能说明、工具清单和运行成本。先跑静态检查，确认测试命令可信后再执行动态验收。默认不启动被测插件。
 
 ## 五分钟上手
+
+安装后可运行 `apcheck-workbench` 选择本地报告，按版本比较结果并导出处理计划。团队可以用 [TOML 规则](docs/rules.md) 复用检查项。需要独立验收端核销一次冷启动实测时，参见[回切凭据](docs/recovery.md)。
 
 使用 Python 3.11 及以上版本和独立环境。在解压后的源码包或仓库根目录执行以下命令。示例与离线手册随源码提供。仅安装 wheel 时，将 `examples/echo` 换成本机插件目录。
 

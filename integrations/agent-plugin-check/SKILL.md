@@ -3,6 +3,8 @@ name: agent-plugin-check
 description: Run plugin acceptance checks. Use before DSH desktop updates, Electron host maintenance or plugin restarts, and when diagnosing failed launches.
 ---
 
+With 0.6.0+, inspect local rule packs using `apcheck --rules <dir> --list-rules`. For one-time signed acceptance, follow docs/recovery.md with a verifier-controlled ticket, protected key and independent live UI adapter. Never accept plugin-supplied tickets or trust roots. Preserve the receipt. Report any unobserved host as unverified.
+
 Use the installed apcheck command. Start with a local directory, ZIP or npm tarball and a dedicated output folder. Do not execute code from a plugin or test suite without an explicit request for trusted dynamic testing. Report skipped scope separately.
 
 Use an approved, isolated installation of apcheck 0.5.0 or later. Check `apcheck --version` and `python -I -m apcheck --version` in the same environment. For DSH on Windows, verify the installation path and run `apcheck --electron "$env:LOCALAPPDATA\Programs\DeepSeek Harness\resources" --dsh-tasks -o <local-report>` before maintenance. A nonzero result stops the change. Audit historical logs separately with `--update-log`.

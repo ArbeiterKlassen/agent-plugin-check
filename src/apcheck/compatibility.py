@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import stat
@@ -134,21 +135,27 @@ def _decode(raw: bytes) -> dict:
     return data
 
 
-def _read(path: Path, policy: TrustPolicy | None, public_key: Path | None) -> list:
+def _read_bytes(path: Path) -> bytes:
     if linked(path) or not stat.S_ISREG(path.stat().st_mode) or path.stat().st_size > _LIMIT:
         raise ValueError("host evidence must be a regular file <= 2 MiB")
     with path.open("rb") as f:
         raw = f.read(_LIMIT + 1)
     _require(len(raw) <= _LIMIT)
+    return raw
+
+
+def _read(path: Path, policy: TrustPolicy | None, public_key: Path | None) -> tuple[list, str]:
+    raw = _read_bytes(path)
+    fingerprint = hashlib.sha256(raw).hexdigest()
     data = _decode(raw)
     if policy is not None and public_key is not None:
-        return [policy.verify(data, public_key)]
+        return [policy.verify(data, public_key)], fingerprint
     if data.get("schema") == 2:
         raise ValueError("signed evidence requires --trusted-key and an independent policy")
     _require(data.keys() == {"schema", "records"})
     _require(type(data["schema"]) is int and data["schema"] == 1)
     _require(isinstance(data["records"], list) and len(data["records"]) <= 1024)
-    return data["records"]
+    return data["records"], fingerprint
 
 
 @dataclass(frozen=True)
@@ -156,6 +163,7 @@ class Compatibility:
     required: frozenset[tuple[str, str]]
     observations: dict[tuple[str, str, str], Observation]
     verified: bool = False
+    evidence_sha256: str | None = None
 
     @classmethod
     def load(
@@ -187,13 +195,14 @@ class Compatibility:
             raise ValueError("trusted verification requires --require-host")
         evidence = {}
         now = datetime.now(timezone.utc)
-        for item in _read(path, policy, public_key) if path else ():
+        records, fingerprint = _read(path, policy, public_key) if path else ([], None)
+        for item in records:
             obs = _parse(item, max_age, now, verified=verified, min_turns=min_turns)
             key = (obs.target, obs.host, obs.host_version)
             if key in evidence:
                 raise ValueError("duplicate host observation")
             evidence[key] = obs
-        return cls(frozenset(hosts), evidence, verified)
+        return cls(frozenset(hosts), evidence, verified, fingerprint)
 
     def matrix(self, inventory: list[dict], add) -> list[dict]:
         targets = {
