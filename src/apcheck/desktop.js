@@ -22,6 +22,12 @@ const totals = {
 const needsReview = item => item.status !== "pass" || Number(item.summary.reviews) > 0 ||
   item.truncated || item.compatibility?.some(row => row.status !== "pass" || row.authentication !== "verified");
 const date = item => new Date(item.stamp).toLocaleString("zh-CN", {hour12:false});
+const measurements = new Set(["value","baseline","delta","tolerance"]);
+function display(key, value) {
+  if (!value) return "—";
+  if (!measurements.has(key) || !Number.isFinite(Number(value))) return value;
+  return String(Number(Number(value).toPrecision(8)));
+}
 function node(tag, value = "", css = "") {
   const el = document.createElement(tag);
   el.textContent = value;
@@ -50,7 +56,7 @@ function table(heading, rows, columns) {
     for (const key of Object.keys(columns)) {
       const td = tr.insertCell();
       if (["status","authentication","severity"].includes(key)) td.append(badge(row[key]));
-      else td.textContent = row[key] || "—";
+      else td.textContent = display(key, row[key]);
     }
   }
   wrap.append(grid);
