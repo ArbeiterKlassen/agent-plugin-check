@@ -32,8 +32,6 @@ def editor(text: str = "") -> str:
 
 
 def check(page):
-    page.set_default_timeout(650)
-    expect.set_options(timeout=650)
     both = row(32, True) + row(3, False)
     active = both + panel(32)
     for n, body in (
@@ -41,7 +39,7 @@ def check(page):
         (3, row(32, False) + row(3, True) + panel(3) + editor()),
         (32, active + "<div hidden>" + panel(3) + "</div>" + editor()),
     ):
-        page.set_content(body)
+        page.set_content(body, wait_until="domcontentloaded")
         _verify(page, n, expect)
     failures = {
         "selection stayed behind": row(32, False) + row(3, True) + panel(32) + input_box(),
@@ -57,14 +55,21 @@ def check(page):
         "prefilled editor": active + editor("synthetic draft"),
     }
     for case, body in failures.items():
-        page.set_content(body)
+        # A cold browser can take seconds to prepare its fonts and document on
+        # a shared runner. Only shorten negative assertions on a ready fixture.
+        page.set_content(body, wait_until="domcontentloaded")
         before = page.content()
+        page.set_default_timeout(1000)
+        expect.set_options(timeout=1000)
         try:
             _verify(page, 32, expect)
         except (Error, AssertionError, Failure):
             assert not page.is_closed() and before == page.content(), case
         else:
             raise AssertionError(f"false pass for {case}")
+        finally:
+            page.set_default_timeout(30000)
+            expect.set_options(timeout=5000)
     print(f"WebUI observations: 3 valid states accepted, {len(failures)} invalid states rejected")
 
 
