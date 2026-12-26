@@ -6,6 +6,9 @@ include docs/compatibility.md docs/dashboard.md docs/maintenance.md
 include docs/probes.md docs/release.md docs/rules.md docs/soak.md
 include integrations/agent-plugin-check/SKILL.md
 include integrations/dsh-observation.mjs
+include integrations/dsh-driver.mjs examples/drivers/browser.py docs/automation.md
+include examples/drivers/dsh_web.py examples/drivers/seed-dsh.mjs
+include src/apcheck/automation.py src/apcheck/webdriver.py src/apcheck/bridge.py
 include examples/echo/SKILL.md examples/echo/server.py examples/check_host_gate.py
 include examples/policy.toml examples/suite.toml
 include examples/sdk/README.md examples/sdk/check.py
@@ -23,6 +26,8 @@ include src/apcheck/maintenance.py src/apcheck/reader.py src/apcheck/reports.py
 include src/apcheck/runners.py src/apcheck/scheduler.py src/apcheck/trace.py
 include src/apcheck/soak.py src/apcheck/soak_report.py src/apcheck/version.py
 prune tests
+include tests/test_automation.py tests/test_bridge.py
+include tests/test_dsh_driver.py
 include tests/test_acceptance.py tests/test_artifact.py tests/test_compatibility.py
 include tests/test_attest.py tests/test_benchmark.py tests/test_desktop.py
 include tests/test_recovery.py tests/test_rules.py tests/test_lifecycle.py

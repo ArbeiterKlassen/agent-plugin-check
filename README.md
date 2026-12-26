@@ -1,4 +1,6 @@
-# Agent Plugin Check 0.6.0
+# Agent Plugin Check 0.7.0
+
+[跨宿主自动化](docs/automation.md)提供统一的冷启动与会话回切流程。可先运行浏览器合成演练，再接入可信 UI 控制器做真实宿主验证。
 
 [离线手册](docs/index.html) · [验收工作台](docs/desktop.md) · [性能基准](docs/benchmark.md) · [签名验收](docs/attest.md) · [SDK 示例](examples/sdk/README.md)
 

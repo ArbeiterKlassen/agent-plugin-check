@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-plugin-check"
-version = "0.6.0"
+version = "0.7.0"
 description = "Local acceptance checks for agent plugins, skills and stdio MCP servers"
 readme = "README.md"
 license = "LicenseRef-MITNC-1.1"

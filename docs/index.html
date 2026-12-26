@@ -96,7 +96,7 @@
 <main>
   <section class="hero" aria-labelledby="title">
     <div>
-      <small class="kicker">使用手册　/　v0.6.0</small>
+      <small class="kicker">使用手册　/　v0.7.0</small>
       <h1 id="title">插件升级前，<br>先做一次本地检查。</h1>
       <p>从静态扫描开始，检查插件入口、技能说明和脚本。打开本地报告，按风险决定是否继续做性能测试和宿主验收。</p>
     </div>
@@ -158,6 +158,9 @@ apcheck-desktop --reports reports</code></pre>
       </a>
       <a class="item" href="attest.md" data-keywords="--trusted-key --signing-key --evidence-context --host-sha256 验签 attest">
         <strong>签名验收</strong><span class="desc">在独立环境核验采集批次、宿主摘要与 Ed25519 签名。</span>
+      </a>
+      <a class="item" href="automation.md" data-keywords="自动化 跨宿主 DSH BridgePort BrowserPort Playwright">
+        <strong>跨宿主驱动</strong><span class="desc">演练冷启动、切换、回到原会话，检查草稿和输入状态。</span>
       </a>
       <a class="item" href="recovery.md" data-keywords="apcheck.recovery issue accept 组件 实机 凭据">
         <strong>一次性回切凭据</strong><span class="desc">指定验收范围、采集界面观察值、核验签名并拒绝重放。</span>
