@@ -1,4 +1,4 @@
-# Agent Plugin Check 0.5.0
+# Agent Plugin Check 0.5.1
 
 [离线手册](docs/index.html) · [验收工作台](docs/desktop.md) · [性能基准](docs/benchmark.md) · [签名验收](docs/attest.md) · [SDK 示例](examples/sdk/README.md)
 
@@ -101,4 +101,6 @@ apcheck-report reports/trial/report.json
 - [移植与发布清单](docs/release.md)
 - [可选的 Agent 技能](integrations/agent-plugin-check/SKILL.md)
 
-项目采用 [MIT 许可](LICENSE)。依赖项遵循各自的许可。启用仓库工作流后，推送 `v*` 标签会触发 GitHub Release 流程。发布前请复核[发布条件](docs/release.md#github-actions-发布边界)和[贡献说明](CONTRIBUTING.md)。
+项目采用 [MITNC-1.1 许可](LICENSE)。依赖项遵循各自的许可。启用仓库工作流后，推送 `v*` 标签会触发 GitHub Release 流程。发布前请复核[发布条件](docs/release.md#github-actions-发布边界)和[贡献说明](CONTRIBUTING.md)。
+
+本仓库自 v0.5.1 起采用 [MIT + No Capture](LICENSE) 源码可用许可（`LicenseRef-MITNC-1.1`）。使用和再分发受第 2 节限制。已发布的 v0.5.0 仍按该版本随附的 MIT 许可分发。

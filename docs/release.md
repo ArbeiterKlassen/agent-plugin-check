@@ -22,7 +22,7 @@ python examples/check_host_gate.py
 ```sh
 python scripts/release_check.py stage --root . --out build/public
 python -m build build/public --outdir build/dist
-python scripts/release_check.py verify --root . --dist build/dist --tag v0.5.0
+python scripts/release_check.py verify --root . --dist build/dist --tag v0.5.1
 ```
 
 使用 uv 时，构建命令也可写成 `uv build build/public --out-dir build/dist`。默认构建先生成源码包，再从源码包生成 wheel。将核验结果存到产物目录以外。退出 0 时会显示两个文件的 SHA-256。非零退出时停止使用该候选目录，核查清单与源码，用新的空目录重新生成。
@@ -43,7 +43,7 @@ python scripts/release_check.py verify --root . --dist build/dist --tag v0.5.0
 另建 Python 环境，在项目目录之外安装审核过的 wheel 及其依赖。示例假定已将候选 wheel 复制到该空目录，并已激活新环境。离线机器需同时携带对应操作系统和 Python 版本的依赖 wheel。
 
 ```sh
-python -m pip install ./agent_plugin_check-0.5.0-py3-none-any.whl
+python -m pip install ./agent_plugin_check-0.5.1-py3-none-any.whl
 python -m pip check
 python -I -c "import apcheck; print(apcheck.__version__, apcheck.__file__)"
 apcheck --version
@@ -64,6 +64,6 @@ python -I -m apcheck.benchmark --help
 
 ## 公开前的人工核对
 
-源码与文档采用 [MIT 许可](../LICENSE)。公开前核实源码归属、依赖许可证、发行目的地、包名可用性和 README 中的链接。人工查看导出目录、CI 配置和实际产物。字符串检测只能识别部分本机路径、访问令牌和私钥标记，不能判断所有敏感内容或认证上游来源。SARIF 中的相对路径与本机报告也可能包含项目名称。不要上传个人日志、宿主记录、私钥或未经复核的工作目录。
+源码与文档采用 [MITNC-1.1 许可](../LICENSE)。公开前核实源码归属、依赖许可证、发行目的地、包名可用性和 README 中的链接。人工查看导出目录、CI 配置和实际产物。字符串检测只能识别部分本机路径、访问令牌和私钥标记，不能判断所有敏感内容或认证上游来源。SARIF 中的相对路径与本机报告也可能包含项目名称。不要上传个人日志、宿主记录、私钥或未经复核的工作目录。
 
 检查插件时，可先用 `--gate error`，再逐项解决或说明复核项，最后为严格项目使用 `--gate review`。规则增量检查与性能回归分别使用 `report.json` 和 `benchmark.json`。涉及会话加载、工具注册或对话界面的插件，还需实机冷启动与长会话恢复检查。使用 [独立验签](attest.md) 时，在受保护的作业中核对原始证据，保留失败记录。

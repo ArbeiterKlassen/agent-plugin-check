@@ -4,10 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-plugin-check"
-version = "0.5.0"
+version = "0.5.1"
 description = "Local acceptance checks for agent plugins, skills and stdio MCP servers"
 readme = "README.md"
-license = "MIT"
+license = "LicenseRef-MITNC-1.1"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = [

@@ -18,7 +18,7 @@ PREFIX = "agenthub_memory-1.0.0"
 MODULE = "agenthub_memory/__init__.py"
 METADATA = (
     b"Metadata-Version: 2.4\nName: agenthub-memory\nVersion: 1.0.0\n"
-    b"License-Expression: MIT\nLicense-File: LICENSE\n\n"
+    b"License-Expression: LicenseRef-MITNC-1.1\nLicense-File: LICENSE\n\n"
 )
 HOLDOUT = "tests/fixtures/retrieval_holdout.json"
 REPO_ONLY = (".gitignore", ".github/workflows/check.yml")
@@ -44,8 +44,9 @@ def repo(tmp_path):
     for path in (*MEMORY, *REPO_ONLY):
         (root / path).parent.mkdir(parents=True, exist_ok=True)
         (root / path).write_bytes(b"fixture")
+    (root / "LICENSE").write_bytes((Path(__file__).resolve().parents[1] / "LICENSE").read_bytes())
     (root / "pyproject.toml").write_text(
-        '[project]\nname="agenthub-memory"\nversion="1.0.0"\nlicense="MIT"\nlicense-files=["LICENSE"]\n'
+        '[project]\nname="agenthub-memory"\nversion="1.0.0"\nlicense="LicenseRef-MITNC-1.1"\nlicense-files=["LICENSE"]\n'
     )
     (root / "MANIFEST.in").write_text("prune tests\ninclude " + " ".join(MEMORY))
     (root / MODULE).write_bytes(b'__version__ = "1.0.0"\n')
@@ -148,7 +149,7 @@ def packages(repo, dist, issue):
         if issue == "no-license":
             del contents[info + "licenses/LICENSE"]
         if issue == "license-metadata":
-            contents[info + "METADATA"] = METADATA.replace(b"MIT", b"GPL-3.0-only")
+            contents[info + "METADATA"] = METADATA.replace(b"LicenseRef-MITNC-1.1", b"MIT")
         if issue == "extra":
             contents["agenthub_memory/local.py"] = b"unexpected"
         if issue == "wrong-version":
@@ -219,3 +220,8 @@ def test_checksums_identify_only_the_verified_archives(repo, tmp_path, monkeypat
     runpy.run_path(str(SCRIPT))["verify"](repo, dist)
     assert all(p.read_bytes() == b"replaced after verification" for p in files)
     assert set(capsys.readouterr().out.splitlines()) == expected
+
+
+def test_refuse_substituted_license(repo, tmp_path):
+    (repo / "LICENSE").write_bytes(b"MIT License")
+    run(repo, "stage", "--out", tmp_path / "out", ok=False)
